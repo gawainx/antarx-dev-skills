@@ -16,28 +16,32 @@
 
 ## 一键安装（`ax-harness`）
 
-仓库内置了统一安装脚本 [bin/ax-harness](bin/ax-harness)，自动完成构建与三端软链安装，默认绝不覆盖本机已有的非本仓库文件：
+不需要手动 `git clone` 或手动软链，直接一行命令自动拉取仓库、安装 `~/.local/bin/ax-harness` 并完成配置（默认绝不覆盖本机已有的非本仓库文件）：
 
 ```bash
-# 可选：链接到 PATH，之后可在任意目录直接运行 ax-harness
-ln -s "$(pwd)/bin/ax-harness" ~/.local/bin/ax-harness
+# 默认一键安装三端（Antigravity + Cursor + Codex）
+curl -fsSL https://raw.githubusercontent.com/gawainx/antarx-dev-skills/master/install.sh | bash
 
-# 预览将要安装的全部内容
-ax-harness install --dry-run
+# 仅安装 Antigravity
+curl -fsSL https://raw.githubusercontent.com/gawainx/antarx-dev-skills/master/install.sh | bash -s -- agy
 
-# 默认安装三端（Antigravity + Cursor + Codex）
-ax-harness install
+# 仅安装 ax-harness CLI 本身，暂不写任何配置
+curl -fsSL https://raw.githubusercontent.com/gawainx/antarx-dev-skills/master/install.sh | bash -s -- --cli-only
+```
 
-# 单端快捷安装
+安装完成后即可在任意目录使用 `ax-harness`：
+
+```bash
+ax-harness install --dry-run                # 预览三端安装动作
+ax-harness install                          # 默认安装三端（Antigravity + Cursor + Codex）
 ax-harness agy                              # 只装 Antigravity（rules + commands + 3 个核心 skills）
 ax-harness cursor                           # 只装 Cursor（~/.cursor/rules + ~/.cursor/commands）
 ax-harness cursor --project ~/code/my-app   # 装到指定项目的 .cursor/
 ax-harness codex                            # 只装 Codex（AGENTS.md + 全部兼容 skills）
-ax-harness codex --no-agents                # 只装 Codex skills，不动 AGENTS.md
-
-# 检查状态与安全卸载（只移除指向本仓库的软链）
-ax-harness status
-ax-harness uninstall agy
+ax-harness codex --no-agents                # 只装 Codex skills，不动已有 AGENTS.md
+ax-harness update                           # 拉取最新更新并重建三端产物
+ax-harness status                           # 检查三端安装状态
+ax-harness uninstall agy                    # 安全卸载（仅移除指向本仓库的软链）
 ```
 
 ## 三端使用方式（手动明细）

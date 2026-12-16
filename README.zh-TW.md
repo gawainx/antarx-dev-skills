@@ -17,18 +17,16 @@
 ## 快速开始
 
 ```bash
-# 1. 可选：将 ax-harness 链接到 PATH
-ln -s "$(pwd)/bin/ax-harness" ~/.local/bin/ax-harness
+# 一键安装三端（自动 clone 到 ~/.local/share/antarx-dev-skills 并安装 ax-harness）
+curl -fsSL https://raw.githubusercontent.com/gawainx/antarx-dev-skills/master/install.sh | bash
 
-# 2. 预览或默认安装三端（Antigravity + Cursor + Codex）
-ax-harness install --dry-run
-ax-harness install
+# 或仅安装 Antigravity
+curl -fsSL https://raw.githubusercontent.com/gawainx/antarx-dev-skills/master/install.sh | bash -s -- agy
 
-# 3. 单端快捷安装与状态检查
-ax-harness agy
-ax-harness cursor --project ~/code/my-app
-ax-harness codex --no-agents
+# 日常管理
+ax-harness update
 ax-harness status
+ax-harness cursor --project ~/code/my-app
 ```
 
 详细用法与变更说明请参考 [README.md](README.md) 与 [CHANGELOG.md](CHANGELOG.md)。
