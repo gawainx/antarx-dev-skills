@@ -1,76 +1,76 @@
 # antarx-dev-skills
 
-Agent Skills for requirements clarification, design planning, development, and debugging. They work with tools such as Codex, Claude Code, and Grok Build. Install and manage skills with the [skills CLI](https://github.com/vercel-labs/skills).
+面向需求澄清、设计规划、日常开发和问题排查的 Agent Skills 集合，适用于 Codex、Claude Code、Grok Build 等工具。使用 [skills CLI](https://github.com/vercel-labs/skills) 安装和管理。
 
-## Installation
+## 安装
 
 ```bash
 npx skills add gawainx/antarx-dev-skills
 ```
 
-Follow the prompts to choose skills and target agents. By default, skills are installed in the current project. Add `-g` to install them globally. For example, to install globally for Codex:
+按提示选择要装的技能和目标 Agent。默认装在当前项目里，加上 `-g` 可以装到全局。比如给 Codex 全局安装：
 
 ```bash
 npx skills add gawainx/antarx-dev-skills -g -a codex
 ```
 
-## Skills
+## 技能列表
 
-| Skill | Purpose |
+| 技能 | 用途 |
 | --- | --- |
-| [requirement-clarification](skills/planning/requirement-clarification/SKILL.md) | Clarify goals, scope, and acceptance criteria |
-| [design-plan-doc-writer](skills/planning/design-plan-doc-writer/SKILL.md) | Write design documents and development plans from confirmed requirements |
-| [using-git-worktrees](skills/git/using-git-worktrees/SKILL.md) | Create and prepare isolated worktrees |
-| [merge-worktree-to-source-branch](skills/git/merge-worktree-to-source-branch/SKILL.md) | Fast-forward worktree changes into the source branch |
-| [dispatching-parallel-agents](skills/collaboration/dispatching-parallel-agents/SKILL.md) | Delegate independent tasks to parallel agents |
-| [systematic-debugging](skills/quality/systematic-debugging/SKILL.md) | Investigate causes from evidence and verify fixes |
-| [local-llm-deployment-planning](skills/inference/local-llm-deployment-planning/SKILL.md) | Compare local LLM deployment recipes, model quality, performance, and RAM/SSD offloading |
-| [ui-layout-discipline](skills/ui/ui-layout-discipline/SKILL.md) | Inspect and fix UI layouts |
-| [swiftui-macos-settings-window-pattern](skills/ui/swiftui-macos-settings-window-pattern/SKILL.md) | Build settings windows for macOS apps with SwiftUI |
-| [dida-task-creator](skills/integration/dida-task-creator/SKILL.md) | Create TickTick tasks with the local dida CLI |
-| [writing-flavor-review](skills/writing/writing-flavor-review/SKILL.md) | Review prose for awkward or AI-like writing and suggest focused edits |
+| [requirement-clarification](skills/planning/requirement-clarification/SKILL.md) | 澄清目标、范围和验收标准 |
+| [design-plan-doc-writer](skills/planning/design-plan-doc-writer/SKILL.md) | 基于已确认的需求编写设计文档和开发计划 |
+| [using-git-worktrees](skills/git/using-git-worktrees/SKILL.md) | 创建并准备好隔离的 Git worktree |
+| [merge-worktree-to-source-branch](skills/git/merge-worktree-to-source-branch/SKILL.md) | 将 worktree 的改动通过 fast-forward 合并回源分支 |
+| [dispatching-parallel-agents](skills/collaboration/dispatching-parallel-agents/SKILL.md) | 把彼此独立的任务分派给多个并行 Agent |
+| [systematic-debugging](skills/quality/systematic-debugging/SKILL.md) | 基于证据定位根因并验证修复 |
+| [local-llm-deployment-planning](skills/inference/local-llm-deployment-planning/SKILL.md) | 对比本地 LLM 部署方案、模型质量、性能以及内存/SSD 卸载策略 |
+| [ui-layout-discipline](skills/ui/ui-layout-discipline/SKILL.md) | 检查并修复 UI 布局问题 |
+| [swiftui-macos-settings-window-pattern](skills/ui/swiftui-macos-settings-window-pattern/SKILL.md) | 用 SwiftUI 构建 macOS 应用的设置窗口 |
+| [dida-task-creator](skills/integration/dida-task-creator/SKILL.md) | 通过本地 `dida` CLI 创建滴答清单任务 |
+| [writing-flavor-review](skills/writing/writing-flavor-review/SKILL.md) | 审查文章里生硬、像 AI 写的表达，并给出精准修改建议 |
 
-## Updating and Removing Skills
+## 更新与卸载技能
 
 ```bash
-# List skills provided by this repository
+# 查看本仓库提供的技能列表
 npx skills add gawainx/antarx-dev-skills --list
 
-# List globally installed skills
+# 查看全局已安装的技能
 npx skills list -g
 
-# Update or remove a specific global skill
+# 更新或卸载指定的全局技能
 npx skills update requirement-clarification -g
 npx skills remove requirement-clarification -g
 ```
 
-The CLI manages installation locations and records. After changing skill source files in this repository, use the CLI to update installed skills.
+安装路径和记录都由 CLI 统一管理。修改本仓库里的技能源码后，用 CLI 更新已安装的技能即可。
 
-## Saving Project Documents
+## 项目文档的保存位置
 
-Requirements clarification, design, and development plans are normally kept in one document and expanded section by section. When the DEVONthink MCP is available, save the document with the `dt-writing-project-documents` skill from [awesome-devonthink](https://github.com/gawainx/awesome-devonthink/tree/master/using-dt-skills); that skill must be provided separately. If the MCP is not installed or enabled, save the document under the project root's `docs/` directory.
+需求澄清、设计文档和开发计划通常放在同一份文档里，按阶段逐步补全。如果当前环境有 DEVONthink MCP，使用 [awesome-devonthink](https://github.com/gawainx/awesome-devonthink/tree/master/using-dt-skills) 提供的 `dt-writing-project-documents` 技能保存（该技能需单独安装）；如果没装或没启用 DEVONthink MCP，就直接存到项目根目录的 `docs/` 下。
 
-## Global Codex and Claude Files
+## 全局 Codex 与 Claude 文件
 
-This repository also provides [DESIGN.md](DESIGN.md) and [AGENTS.root.md](AGENTS.root.md) for optional, independent installation. `AGENTS.root.md` can be used as the source for both Codex's `AGENTS.md` and Claude Code's `CLAUDE.md`. Run these commands from the repository root:
+本仓库还提供了 [DESIGN.md](DESIGN.md) 和 [AGENTS.root.md](AGENTS.root.md)，可以按需单独安装。其中 `AGENTS.root.md` 同时作为 Codex 的 `AGENTS.md` 和 Claude Code 的 `CLAUDE.md` 的源文件。在仓库根目录执行以下命令：
 
 ```bash
-# Preview or install DESIGN for Codex only
+# 预览或仅为 Codex 安装 DESIGN.md
 ./scripts/sync_to_local.sh --dry-run
 ./scripts/sync_to_local.sh
 
-# Install DESIGN and Codex AGENTS
+# 安装 DESIGN.md 和 Codex 的 AGENTS.md
 ./scripts/sync_to_local.sh --sync-agents
 
-# Install DESIGN and Claude CLAUDE.md
+# 安装 DESIGN.md 和 Claude 的 CLAUDE.md
 ./scripts/sync_to_local.sh --sync-claude
 
-# Check DESIGN; add --check-agents or --check-claude to check those links too
+# 检查 DESIGN.md；加上 --check-agents 或 --check-claude 可一并检查对应链接
 ./scripts/doctor.sh
 ```
 
-These scripts only manage global files. See [.env.example](.env.example) for target path configuration. The scripts stop if an existing DESIGN file is not from this project. Replacing an existing AGENTS file requires `--sync-agents --force-agents`; replacing an existing CLAUDE.md requires `--sync-claude --force-claude`.
+这两个脚本只管理全局文件，目标路径配置见 [.env.example](.env.example)。如果现有的 `DESIGN.md` 不是来自本项目，脚本会直接停下来。要覆盖已有的 `AGENTS.md` 需要加 `--sync-agents --force-agents`；要覆盖已有的 `CLAUDE.md` 需要加 `--sync-claude --force-claude`。
 
-## Maintenance
+## 维护说明
 
-Skill sources are under `skills/<category>/<skill-name>/`. See [AGENTS.md](AGENTS.md) for development conventions. Edit, commit, and push source files in this repository; users manage skill installation and updates with the CLI.
+技能源码位于 `skills/<category>/<skill-name>/`，开发规范见 [AGENTS.md](AGENTS.md)。直接在本仓库修改、提交并推送源码即可，用户侧通过 CLI 安装和更新。

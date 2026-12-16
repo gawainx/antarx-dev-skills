@@ -1,97 +1,97 @@
 ---
 name: design-plan-doc-writer
-description: After requirements are clarified, write the requested design document or development plan in the corresponding sections of the same requirement document. Prefer saving through the DEVONthink skill; use docs at the project root only when MCP is not installed or enabled.
+description: 需求澄清完成后使用，在同一份需求文档的对应章节里编写设计文档或开发计划。优先通过 DEVONthink 技能保存；只有未安装或未启用 MCP 时，才写到项目根目录的 docs/ 下。
 ---
 
-# Design and Development Plan Writing
+# 设计文档与开发计划编写
 
-Write documents only when requirement boundaries, constraints, and scope are stable.
+只有在需求边界、约束和范围都稳定之后，才动笔写文档。
 
-## Inputs and deliverables
+## 输入与交付物
 
-Reuse established requirements, designs, and user decisions without reconfirming them. If the user requests only a design, write only the design; if only a plan, build it from the existing design; if both, write the design before the plan. Resolve missing design decisions that affect the plan first, without requiring a new design document merely to complete a process.
+直接复用已经确认好的需求、设计和用户决策，不要反复找用户重新确认。用户只要设计文档，就只写设计文档；只要开发计划，就基于已有设计来写；两个都要，就先写设计再写计划。如果写计划时发现缺少关键设计决策，先把缺的决策补齐，没必要为了走流程硬写一整份新设计文档。
 
-## Choose a save location
+## 选择保存位置
 
-- Use the current environment's tool discovery mechanism to check whether DEVONthink MCP is available.
-- When available, read and invoke `$dt-writing-project-documents` to save this skill's output, following that skill's procedure.
-- Save to `docs/` at the current project root only when MCP is not installed or enabled.
+- 通过当前环境的工具发现机制检查 DEVONthink MCP 是否可用。
+- 可用时，读取并调用 `$dt-writing-project-documents`，按该技能的流程保存。
+- 只有当 DEVONthink MCP 未安装或未启用时，才保存到当前项目根目录的 `docs/` 下。
 
-For local storage, use `<project-root>/docs/r001 Short Title.md`, creating the directory if needed. After saving, verify the new content and preserved sections, and provide the file path to the user.
+本地保存路径默认为 `<project-root>/docs/r001 Short Title.md`，目录不存在就创建。保存后检查新增内容和保留的旧章节，并把文件路径告诉用户。
 
-## Workflow
+## 执行步骤
 
-1. Confirm that requirement clarification is complete; otherwise continue clarification.
-2. Locate and read the current requirement document using the save-location rules, and inspect relevant code and project constraints. By default, maintain requirement clarification, design, and development plan in the same document.
-3. When reading historical documents, prioritize the current feature's goals, scope, and success criteria. Do not directly adopt historical boundaries as constraints on the new feature's design or plan, or give them first priority.
-4. If the current feature conflicts with historical constraints, ask the user to resolve the tradeoff before writing those constraints into the design or development plan.
-5. Check requirement IDs, titles, and content for an existing matching requirement; do not create a new file just because the stage has changed.
-6. For a new requirement, increment the largest existing project requirement ID. Start at `r001` if none exist, using at least three digits. Reuse existing requirement IDs; do not renumber automatically.
-7. If a matching requirement exists, compare scope and content first. Apply an explicitly requested update directly; ask only if the target or replacement scope is ambiguous.
-8. Update the requested level-two "Design Document" and "Development Plan" sections in the same document, preserving existing clarification and unrelated content. Link the plan to the design section in that document.
-9. Control scope strictly, explicitly identifying what is included and excluded.
+1. 确认需求澄清已经完成；如果还没澄清完，先回去继续澄清。
+2. 按上面的保存位置规则找到并读取当前需求文档，同时查看相关代码和项目约束。默认把需求澄清、设计文档和开发计划放在同一份文档里维护。
+3. 读历史文档时，以当前功能的目标、范围和验收标准为最高优先级。不要直接把历史文档里的旧边界当成新功能的硬约束，更不要让它凌驾于当前需求之上。
+4. 如果当前功能和历史约束有冲突，先找用户拍板怎么取舍，再把结论写进设计文档或开发计划。
+5. 对照现有需求文档的编号、标题和内容，看看是不是同一个需求；不要仅仅因为进入了新阶段就新建文件。
+6. 如果是新需求，在项目现有最大需求编号上加 1（没有历史文档则从 `r001` 开始，至少三位数字）。已有需求直接复用原编号，不要自动重排编号。
+7. 如果已有匹配的需求文档，先比对范围和内容。用户明确要求更新时直接改；只有更新目标或替换范围含糊不清时才问用户。
+8. 在同一份文档里更新用户要求的 `## 设计文档` 和 `## 开发计划` 二级章节，保留已有的需求澄清和其他无关内容，并在开发计划里链接到本文件的设计章节。
+9. 严格控制范围，明确写清这次做什么、不做什么。
 
-## Output rules
+## 输出规范
 
-- Follow the user's language; default to Simplified Chinese.
-- Default to `r001 Short Title.md`, with the requirement ID and name in the level-one heading and no date in the filename or title. Dates may appear at the beginning of the document. Explicit user naming takes precedence.
-- Keep requirement clarification, design, and development plan in one file by default, separated by level-two headings. The local path is `<project-root>/docs/r001 Short Title.md`; reuse the established document in later stages.
-- Check and reuse existing project IDs and documents first. Confirm scope before migrating names or consolidating old documents, preserving original files and unrelated content. Existing separate directories do not justify creating more separate files.
-- Update task status in the same document's plan section during development. Mark the requirement complete only after user acceptance; do not automatically move it to another directory or group.
-- Use task statuses consistently: `Designed | Coding | Testing | Finished`.
-- Use the English term `Stage` for development plan stages; do not use `Phase`.
-- Cover only the scope confirmed for this round; do not silently expand it.
-- Treat historical requirements, designs, and execution plans as background evidence only. Do not directly turn old exclusions such as "out of scope," "not implemented yet," or "no new dependencies" into restrictions on the current feature.
+- 语言跟随用户，默认使用简体中文。
+- 默认命名为 `r001 Short Title.md`，一级标题包含需求编号和名称，文件名和标题里都不放日期（日期可以写在文档开头正文里）。如果用户明确指定了命名，以用户为准。
+- 需求澄清、设计文档、开发计划默认合在一个文件里，用二级标题分隔。本地路径为 `<project-root>/docs/r001 Short Title.md`，后续阶段继续复用这份文档。
+- 先检查并复用项目已有的编号和文档。要改名或合并历史独立文档前，先和用户确认范围，并保留原文件和无关内容。以前拆成了多个目录，不代表现在也要继续拆文件。
+- 开发过程中在同一份文档的开发计划章节更新任务状态。只有经过用户验收后才把需求标为完成，不要自动把文档移到别的目录或分组。
+- 任务状态统一使用：`Designed | Coding | Testing | Finished`。
+- 开发计划的阶段统一用英文词 `Stage`，不要用 `Phase`。
+- 只写本轮确认的范围，不要偷偷往里塞新东西。
+- 历史需求、设计和执行计划只当背景证据看，不要把里面的旧排除项（比如“不在范围内”“暂未实现”“不引入新依赖”）直接搬过来限制当前功能。
 
-## Design document structure
+## 设计文档结构
 
-Under `## Design Document` in the same requirement document, organize as needed:
+在同一份需求文档的 `## 设计文档` 下，按需组织以下章节：
 
-1. `### Core Features (WHAT)`
-2. `#### Background (WHY)`
-3. `#### Goals (GOAL)`
-4. `#### Scope Boundaries`
-5. `### Implementation Flow (HOW)`
-6. `### i18n` (omit when irrelevant)
-7. `### Test Cases`
+1. `### 核心功能（WHAT）`
+2. `#### 背景（WHY）`
+3. `#### 目标（GOAL）`
+4. `#### 范围边界`
+5. `### 实现方案（HOW）`
+6. `### 国际化（i18n）`（不涉及就省略）
+7. `### 测试用例`
 
-### Design requirements
+### 设计要点
 
-- Explain the current architecture and final technical decisions.
-- Identify integration points, state ownership, and key constraints.
-- Derive key constraints from confirmed current requirements, current architectural facts, or explicit user decisions. Obtain user confirmation before applying a historical constraint that affects the new feature's scope.
-- For UI work, describe layout structure, toolbar ownership, width strategy, empty states, and stability strategy.
-- For internationalization, include keys, placeholders, language mappings, fallback strategy, and affected areas in `i18n`.
-- Separate build checks, manual checks, and regression checks.
+- 讲清楚当前架构和最终拍板的技术方案。
+- 明确集成点、状态归属和关键约束。
+- 关键约束必须来自本轮确认的需求、当前代码架构事实或用户的明确决定；如果某条历史约束会影响新功能范围，先找用户确认再写。
+- 涉及 UI 时，写清布局结构、工具栏归属、宽度策略、空状态和布局稳定性策略。
+- 涉及国际化时，在 `i18n` 章节写清 key、占位符、语言映射、回退策略和影响范围。
+- 测试用例里把构建验证、手工功能验证和回归验证分开写。
 
-## Development plan structure
+## 开发计划结构
 
-Under `## Development Plan` in the same requirement document, link to the design section first, then organize by Stage and task.
+在同一份需求文档的 `## 开发计划` 下，开头先链接到本文的设计文档章节，然后按 `Stage` 和 `Task` 组织。
 
-### Task template
+### 任务模板
 
-Each task must include:
+每个任务必须包含：
 
-- `### Stage #N: [Stage name]`
-- `#### Task #N: [Task name]`
+- `### Stage #N: [阶段名称]`
+- `#### Task #N: [任务名称]`
 - `**Status:** Designed | Coding | Testing | Finished`
-- `**Files:** Create/Modify/Verify`, listing affected files
-- Functionality / implementation notes / expected validation results: record the functions, behavior to implement, and expected outcomes for each task.
+- `**Files:** Create/Modify/Verify`，列出涉及的文件
+- 功能说明 / 实现要点 / 预期验证结果：写清要实现什么功能、怎么落、怎么算验证通过。
 
-### Plan requirements
+### 计划要求
 
-- Include at least one Stage, with at least one task per Stage.
-- Make every task verifiable; a duration of 15-90 minutes is recommended.
-- Use risk-driven validation: high-risk changes require stronger automation or migration checks.
-- Add a final integrated validation task covering build/regression checks and plan status updates.
-- Make one atomic commit after completing each Stage.
+- 至少包含 1 个 `Stage`，每个 `Stage` 下至少有 1 个 `Task`。
+- 每个任务都必须可验证，单个任务建议控制在 15–90 分钟的工作量。
+- 按风险决定验证力度：高风险改动需要更扎实的自动化测试或迁移校验。
+- 最后加一个收尾的集成验证任务，覆盖构建/回归检查以及更新开发计划里的任务状态。
+- 每完成一个 `Stage`，做一次原子提交（atomic commit）。
 
-## Existing documents
+## 已有文档处理
 
-- No matching requirement: create one requirement document at the established location, containing only sections authorized for this round.
-- Matching requirement: update relevant sections in the same document, preserve unrelated content, and ask only about material ambiguity in the target or consolidation scope.
+- 没有匹配的需求：在约定位置新建一份需求文档，只写本轮授权的章节。
+- 已有匹配的需求：直接在同一份文档里更新对应章节，保留无关内容；只有在更新目标或合并范围确实有歧义时才询问用户。
 
-## References
+## 参考资料
 
-- See `references/framework.md`.
-- See `assets/r001-inspector-panel.md` for a single-document example. Its example ID is not a fixed ID for new requirements.
+- 框架清单见 `references/framework.md`。
+- 单文档示例见 `assets/r001-inspector-panel.md`（示例里的编号仅作演示，新需求按项目现有最大编号递增）。

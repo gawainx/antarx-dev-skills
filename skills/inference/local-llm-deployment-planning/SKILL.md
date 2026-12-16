@@ -1,73 +1,73 @@
 ---
 name: local-llm-deployment-planning
-description: Plan and compare local LLM inference deployments for a single user issuing multiple requests. Use when selecting models, quantization, inference frameworks, or RAM/SSD offloading strategies for Apple Silicon on macOS or NVIDIA GPUs on Ubuntu, and when producing deployable recipes within hardware and performance budgets.
+description: 为单用户多请求场景规划和对比本地 LLM 推理部署方案。适用于在 macOS（Apple Silicon）或 Ubuntu（NVIDIA GPU）上选型模型、量化方式、推理框架或内存/SSD 卸载策略，并在硬件和性能预算内产出可落地的部署方案。
 ---
 
-# Local LLM Deployment Planning
+# 本地 LLM 部署规划
 
-Produce evidence-based deployment recipes for one user's own computer. Assume a single user issuing multiple requests, including concurrent requests; do not introduce multi-user serving requirements.
+为单人自用电脑产出有证据支撑的部署方案。默认场景是一个用户发多条请求（包括并发请求），不要往里硬塞多租户/多用户服务的需求。
 
-## Decision Order
+## 决策优先级
 
-1. Meet hardware capacity, required input context, output length, concurrency, latency, and model quality requirements.
-2. Among feasible candidates, optimize throughput for that workload. Evaluate aggregate throughput alongside per-request responsiveness.
-3. When performance goals are met, prefer less model quality loss. For the same base model and comparable quantization methods, prefer 6-bit over 4-bit if both meet the requirements. Compare different models or quantization methods using quality evidence, not bit width alone.
+1. 先满足硬指标：硬件容量、输入上下文长度、输出长度、并发数、延迟和模型质量。
+2. 在可行的候选方案里，优先拉高该负载下的吞吐量，同时兼顾单条请求的响应速度。
+3. 性能达标后，优先选模型质量损失更小的方案。同一个基座模型、同类型量化方法下，如果 6-bit 和 4-bit 都达标，优先 6-bit。跨模型或跨量化方法对比时，看实际质量评测证据，不要只看比特数。
 
-Never reduce required context, output length, or concurrency to make a candidate appear feasible or fast. Do not substitute an impressive throughput number for acceptable end-to-end latency.
+绝不要为了凑出“能跑”或“跑得快”的方案，偷偷砍掉用户要求的上下文长度、输出长度或并发数；也不要拿好看的总吞吐量去掩盖不可接受的端到端延迟。
 
-## Establish the Workload and Platform
+## 明确负载和平台
 
-Extract the following from the conversation and available hardware information:
+从对话和已有硬件信息里先理出下面这些条件：
 
-- Target model or task, required model quality, and whether model substitutions are allowed.
-- Hardware already owned, permitted upgrades, and budget: accelerator model/count, VRAM or unified memory, host RAM, and available SSD capacity and performance.
-- Typical and maximum input tokens, expected and maximum output tokens, number of simultaneous requests, and request arrival pattern.
-- Acceptable time to first token (TTFT), end-to-end latency, and target throughput; include cold-start tolerance if relevant.
-- Preferred or required inference frameworks and deployment methods.
+- 目标模型或任务、要求的模型质量，以及允不允许换替代模型。
+- 现有硬件、允许的升级项和预算：加速卡型号与数量、显存或统一内存、主机内存（RAM），以及可用 SSD 容量和读写性能。
+- 典型与最大输入 token 数、预期与最大输出 token 数、同时并发请求数、请求到达节奏。
+- 可接受的首 token 延迟（TTFT）、端到端延迟和目标吞吐；相关时加上冷启动容忍度。
+- 偏好或指定的推理框架和部署方式。
 
-Ask only for missing information that would change the recommendation. For other gaps, state concrete assumptions and proceed with research. Do not silently treat an assumption as a confirmed requirement. Keep typical and maximum workloads visible throughout the comparison.
+只追问会改变推荐结论的缺失信息。其他缺口先写明具体假设再往下查，绝不要把自己的假设悄悄当成用户确认过的需求。整个对比过程里，典型负载和最大负载都要摆在明面上。
 
-Apply the user's platform convention: GPU, NVIDIA, RTX, or CUDA means NVIDIA GPUs on Ubuntu; MLX, Apple Silicon, or Apple M-series means macOS on Apple hardware. When no NVIDIA/GPU signal is present, use the Apple/macOS path. If signals conflict, resolve the intended hardware before choosing a platform. Never propose Windows recipes.
+平台按用户的习惯自动对应：提到 GPU、NVIDIA、RTX 或 CUDA，默认是 Ubuntu + NVIDIA GPU；提到 MLX、Apple Silicon 或 Apple M 系列，默认是 macOS + Apple 硬件。如果没有 NVIDIA/GPU 信号，默认走 Apple/macOS 路径。信号冲突时，先确认到底用哪套硬件再选平台。绝不要出 Windows 方案。
 
-## Research Deployable Recipes
+## 调研可落地的部署方案
 
-Search the web before recommending candidates. Prefer official framework documentation, release notes, model cards, published packages/images, and reproducible public deployment reports. Check current support for the exact model architecture, weight format, quantization method, hardware, concurrency, and offloading features under consideration.
+推荐方案前先上网查证，优先参考官方框架文档、release notes、模型卡、已发布的安装包/镜像以及可复现的公开部署报告。逐项核实当前版本对目标模型架构、权重格式、量化方式、硬件、并发和卸载特性的支持情况。
 
-Use released public software, official installers, published packages, GitHub Releases, or platform-appropriate container images. Public nightly builds are acceptable; identify their exact build or revision. Pin versions or image digests instead of relying solely on mutable tags such as latest. Do not require framework source modifications, custom patches, adaptation layers, or custom kernels unless the user explicitly requests them. Use only documented configuration options supported by the chosen version.
+只用公开发布的软件、官方安装包、公开包仓库、GitHub Releases 或适配目标平台的容器镜像。公开 nightly build 可以用，但必须写明具体的 build 号或 commit revision。版本号和镜像 digest 要钉死，不要只写 `latest` 这种会漂移的标签。除非用户明确要求，不要提出需要改框架源码、打私有补丁、写适配层或手写定制 kernel 的方案；配置项也只能用所选版本文档里明确支持的。
 
-Attach source links to compatibility claims, setup instructions, and performance evidence. Record benchmark conditions: hardware, software version, model, quantization, input/output lengths, concurrency, caching, and warm/cold state. Label each result as public measurement, estimate, or pending local validation. Explain material differences between published conditions and the user's workload; do not present cross-hardware figures as measurements of the user's machine. If evidence is unavailable, state the specific missing measurement and how to obtain it without inventing a number.
+所有兼容性结论、安装步骤和性能数据都要附出处链接。记清 benchmark 条件：硬件、软件版本、模型、量化、输入/输出长度、并发数、缓存设置以及冷/热状态。每条数据都要标清楚是「公开实测」「估算值」还是「待本机实测验证」。如果公开测试条件和用户负载有明显差异，直接指出来，不要把别的机器跑出来的数据当成本机实测。查不到证据就直说缺哪项测量、本机怎么测，绝不要编数字。
 
-## Actively Evaluate RAM and SSD Offloading
+## 积极评估 RAM 和 SSD 卸载
 
-Allow and encourage RAM offloading and SSD offloading. Include them in the candidate search even when the full model cannot reside in accelerator memory. Prefer an offloaded candidate when it better satisfies the decision order, including preserving model quality. Retain the same latency and workload requirements used for fully resident candidates.
+允许并且鼓励使用 RAM 卸载和 SSD 卸载。就算显存装不下完整模型，也要把卸载方案纳入候选一起比；如果带卸载的方案在决策优先级上更占优（比如保住了更高的模型质量），就优先推荐它。但延迟和负载硬指标和全驻留方案一视同仁，不能放水。
 
-- Identify exactly what is offloaded: weights, KV cache, or other runtime state; where it resides; and whether execution also moves to the CPU.
-- Verify that the public framework version supports the proposed mechanism on the target platform. Distinguish configured offloading from model files merely stored on SSD, memory mapping, and uncontrolled operating-system swap.
-- Account for transfer bandwidth, repeated reads, prefill and decode behavior, cold versus warm caches, and concurrent requests. Do not equate fitting in storage with meeting the latency target.
-- For SSD-backed execution, identify the active disk footprint, expected read/write behavior, and required free space. Include write volume or endurance implications when the mechanism writes frequently.
-- On Apple hardware, account for a shared unified-memory pool; do not add GPU allocations and RAM as independent physical capacities or describe unified memory as separate host-RAM offloading. Evaluate the actual memory placement and SSD mechanism supported by the framework.
+- 写清楚到底卸载了什么：权重、KV cache 还是其他运行时状态；放在哪；计算是不是也跟着搬到了 CPU 上。
+- 核实所选公开版本在目标平台上真的支持这套卸载机制。分清「显式配置的卸载」「只是模型文件存在 SSD 上」「memory mapping」以及「失控的操作系统 swap」。
+- 把搬运带宽、重复读取、prefill 与 decode 的差异、冷热缓存以及并发请求都算进去——磁盘装得下，不等于延迟能达标。
+- 涉及 SSD 参与推理时，说明活跃磁盘占用、预期读写行为和所需可用空间；如果写入频繁，还要点出写入量和 SSD 寿命影响。
+- 在 Apple 硬件上，显存和内存共用同一个统一内存池——不要把 GPU 分配量和 RAM 当成两块独立物理内存相加，也不要把统一内存说成“独立的 host RAM 卸载”。按框架实际支持的内存放置和 SSD 机制来评估。
 
-## Compare Up to Three Viable Candidates
+## 对比最多三个可行方案
 
-Seek three meaningfully different recipes, such as different model quality/performance tradeoffs, frameworks, or residency/offloading strategies. Return fewer when fewer satisfy the constraints; do not fill the table with infeasible alternatives. State concrete rejection reasons for excluded paths. If none meets all requirements, identify the limiting requirement and offer explicit changes for the user to choose rather than silently relaxing it.
+尽量找出三个有实质差异的可行方案（比如不同的质量/性能取舍、不同框架、或者不同的驻留/卸载策略）。满足硬约束的方案不足三个就只列可行的，不要拿不可行的方案来凑数；被淘汰的路径写清具体淘汰原因。如果所有方案都没法同时满足全部硬指标，明确指出是哪条约束卡死了，并给出具体的调整选项让用户拍板，不要自己悄悄放松要求。
 
-Lead with the recommended recipe and why it wins under the decision order. Include a candidate table with these fields; split it into linked tables using the same candidate labels if necessary for readability:
+先亮出推荐方案，说明它为什么按决策优先级胜出，再附候选对比表（如果列太宽影响阅读，可以拆成用相同候选编号关联的多张表）：
 
-| Candidate and pinned software | Model and quantization | Residency / offloading | Peak VRAM or unified memory | Peak host RAM | SSD footprint | Model quality loss | Performance expectation | Evidence and tradeoffs |
+| 候选方案与固定软件版本 | 模型与量化 | 驻留 / 卸载策略 | 峰值显存或统一内存 | 峰值主机内存 | SSD 占用 | 模型质量损失 | 性能预期 | 证据与取舍 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 
-For each candidate:
+每个候选方案要写清以下细节：
 
-- Include weights, KV cache at required context/concurrency, runtime buffers, and explicit system headroom in memory estimates. Report units and estimation assumptions. For Apple, report unified memory once and mark host RAM as the same shared pool.
-- Break down SSD use into model files, runtime or image, active offload/cache, and temporary installation/conversion space where applicable. Report steady-state and peak installation footprints; do not double-count shared files or treat memory mapping as a second on-disk copy.
-- Compare model quality loss against a named baseline using relevant evaluations or clearly labeled qualitative expectations. Do not invent percentage losses from bit width. Use model quality consistently rather than an ambiguous precision score.
-- Compare expected TTFT, decode tokens per second per request, aggregate throughput at the requested concurrency, and end-to-end latency for the stated input/output workload. Include tail latency when evidence is available. Separate cold and warm behavior when loading or offloading changes the result.
-- Give a concrete fit verdict against each hard requirement. A candidate whose feasibility depends on unmeasured performance must be labeled conditional and include the measurement needed to decide; it must not be counted as verified feasible.
+- 内存估算必须把权重、目标上下文和并发下的 KV cache、运行时缓冲以及明确的系统预留空间全算进去，标明单位和估算假设。Apple 平台只报一次统一内存，主机内存栏注明共用同一内存池。
+- SSD 占用拆成模型文件、运行时或镜像、活跃卸载/缓存，以及安装/转换时的临时空间（如适用）。同时报稳态占用和安装峰值占用；不要把共享文件算两遍，也不要把 memory mapping 当成磁盘上的第二份拷贝。
+- 模型质量损失要对照一个具名的基线（baseline），用相关评测结果或明确标为定性预期的说明来对比。不要凭比特数瞎编“精度下降 X%”，统一用「模型质量」表述，别用含糊的精度打分。
+- 对比目标输入/输出负载下的预期 TTFT、单请求 decode 速度（tokens/s）、目标并发下的总吞吐和端到端延迟；有数据时补上尾延迟。如果加载或卸载会影响冷热表现，把冷启动和热运行分开写。
+- 对每条硬指标给出明确的是否达标结论。如果某个方案能不能过线取决于还没测过的性能数据，必须标为「待验证（conditional）」并写明要测什么才能拍板，不能算成已验证可行。
 
-## Provide Deployment and Verification Steps
+## 给出部署与验证步骤
 
-For each retained recipe, provide the exact model artifact, public software version/build, source links, installation or container steps suitable for its platform, documented runtime settings, and a minimal inference request. Explain any required public model conversion step and its resource cost. Do not assume Docker is the right installation method on every platform.
+为每个保留下来的候选方案提供：准确的模型文件来源、公开软件版本/build 号、出处链接、适合目标平台的安装或容器步骤、文档支持的运行时配置，以及一条最小推理请求示例。如果需要公开的模型格式转换步骤，把步骤和资源开销一起写清楚。不要默认每个平台都该用 Docker。
 
-Give a local verification procedure that uses the user's actual context, output length, and simultaneous-request count. Measure TTFT, per-request decode speed, aggregate throughput, end-to-end latency, peak memory, SSD usage, and a representative quality check against the named baseline. Exercise both typical and maximum requests, and cold/warm runs when relevant. State pass/fail criteria from the user's targets and how failed measurements affect the recommendation.
+给出一套本机验证步骤，直接用用户真实的上下文长度、输出长度和并发数来压测：实测 TTFT、单请求 decode 速度、总吞吐、端到端延迟、峰值内存、SSD 占用，以及对照具名基线的代表性质量抽检。同时覆盖典型负载和最大负载，必要时区分冷/热运行。按用户目标写清通过/不通过标准，以及某项没达标时该怎么调整推荐方案。
 
-Deliver the recommendation, comparison, deployment steps, and verification procedure without automatically installing packages, downloading models, or changing system configuration. Execute deployment only when the user authorizes it.
+交付推荐结论、对比表、部署步骤和验证方案即可——不要擅自装包、下模型或改系统配置，等用户明确授权后再动手部署。

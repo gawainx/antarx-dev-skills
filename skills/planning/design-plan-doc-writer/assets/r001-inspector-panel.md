@@ -1,254 +1,249 @@
 # r001-inspector-panel
 
-This example shows a design and development plan in the same requirement document. Requirement clarification is complete. The example ID is illustrative; increment the project's existing IDs for new requirements.
+这是一个将「需求澄清、设计文档、开发计划」合在同一份文档里的示例。这里的编号 `r001` 仅作演示，实际新需求请按项目已有最大编号顺延递增。
 
-## Requirement Clarification
+## 需求澄清
 
-The user needs a collapsible auxiliary panel on the right side of the macOS paper detail view, with toolbar visibility control and switching between Notes and Chat placeholder panels. This round establishes only the UI containers and state structure; actual notes, networking, and model calls belong to later requirements. Acceptance focuses on visibility, panel switching, empty states, and stable layout of the tag bar at the bottom of the detail view.
+用户希望在 macOS 论文详情页右侧加一个可收起的辅助面板，通过工具栏按钮控制显示/隐藏，并在顶部提供 Notes 和 Chat 两个占位面板的切换。本轮只搭 UI 容器和状态骨架，真正的笔记读写、网络请求和模型调用留到后续需求。验收重点是面板显隐、面板切换、空状态展示，以及详情页底部标签栏的布局稳定性。
 
-## Design Document
+## 设计文档
 
-### Core Features
+### 核心功能（WHAT）
 
-#### Background
+#### 背景（WHY）
 
-The current macOS main interface uses a three-column `NavigationSplitView`:
+当前 macOS 主界面是三栏 `NavigationSplitView`：
 
-- Left: `MainSidebarView`
-- Middle: `PaperListView`
-- Right: `PaperDetailView`
+- 左栏：`MainSidebarView`
+- 中栏：`PaperListView`
+- 右栏：`PaperDetailView`
 
-The user wants a collapsible fourth column on the right of the main interface for auxiliary workflows related to the current paper. The target interaction follows the Xcode/Apple workbench style:
+用户希望在主界面最右侧加一个可折叠的第四栏，用来承接和当前论文相关的辅助功能。目标交互看齐 Xcode / Apple 原生工作台风格：
 
-1. A button on the right side of the main toolbar shows and hides the fourth column.
-2. The fourth column attaches to the right of the detail column without changing the left-side navigation semantics.
-3. An icon-only segmented control at the top switches between subpanels.
+1. 主工具栏右侧放一个按钮，控制第四栏的展开和收起。
+2. 第四栏挂在详情栏右侧，不改变左侧三栏的导航语义。
+3. 第四栏顶部用纯图标的分段控制器切换子面板。
 
-Given the existing code structure and Apple's SwiftUI capabilities, use `NavigationSplitView + inspector` for this requirement rather than restructuring the main window into four actual split columns.
+结合现有代码结构和 SwiftUI 原生能力，本需求采用 `NavigationSplitView + inspector`，而不是把主窗口强行改成真正的四栏 split view。
 
-#### Goals
+#### 目标（GOAL）
 
-This requirement covers only the fourth-column UI foundation:
+本需求只搭建第四栏的 UI 基础骨架：
 
-1. Add a collapsible right-side inspector to the macOS main window.
-2. Add an inspector toggle button to the detail toolbar.
-3. Establish a stable top panel switcher inside the inspector using an icon-only `Picker + .segmented`.
-4. Build the inspector container, panel enum, and empty/selected-state UI skeleton to support future `Notes` and `Chat` integration.
-5. Preserve the existing layout semantics of the `TagEditorBar` at the bottom of `PaperDetailView`: its width follows only detail content and does not include inspector width.
+1. 给 macOS 主窗口加上可折叠的右侧 inspector。
+2. 在详情页工具栏加入 inspector 显隐切换按钮。
+3. 在 inspector 顶部用纯图标 `Picker + .segmented` 实现稳定的面板切换栏。
+4. 搭好 inspector 容器、面板枚举以及空状态/选中态占位骨架，方便后续接入 `Notes` 和 `Chat`。
+5. 保持 `PaperDetailView` 底部 `TagEditorBar` 原有的布局语义：它的宽度只跟随详情内容区，不把 inspector 宽度算进去。
 
-#### Scope Boundaries
+#### 范围边界
 
-##### In scope
+##### 本次包含
 
-- The inspector container on the right of the macOS main window and its visibility state.
-- Panel switching UI at the top of the inspector.
-- Inspector empty/placeholder states and column width constraints.
-- An inspector toggle in the detail toolbar.
-- View hierarchy and state model design, with APIs reserved for future panel integration.
+- macOS 主窗口右侧的 inspector 容器及其显隐状态。
+- inspector 顶部的面板切换 UI。
+- inspector 的空状态/占位状态和列宽约束。
+- 详情页工具栏上的 inspector 切换按钮。
+- 视图层级和状态模型设计，为后续面板接入预留接口。
 
-##### Out of scope
+##### 本次不做
 
-- Data loading, list presentation, editing, and creation logic for `Notes`.
-- Fetching, extracting, and caching paper content from arXiv HTML, and LLM conversations.
-- Any business-level network requests, persistence writes, or model calls inside the inspector.
-- Equivalent interaction adaptations for iOS.
+- `Notes` 的数据加载、列表展示、编辑和新建逻辑。
+- 从 arXiv HTML 抓取、提取、缓存论文正文，以及 LLM 对话功能。
+- inspector 内的任何业务网络请求、持久化写入或模型调用。
+- iOS 端的对应交互适配。
 
-### Implementation Flow
+### 实现方案（HOW）
 
-#### 1. Findings from the Current Implementation
+#### 1. 现状调研
 
-##### 1.1 Main window structure
+##### 1.1 主窗口结构
 
 - `ArxivDailyReader/ContentView.swift`
-  - `mainSplitView` uses `NavigationSplitView { sidebar } content: { list } detail: { detail }`.
-  - The existing three columns have width constraints and use `.navigationSplitViewStyle(.balanced)`.
+  - `mainSplitView` 使用 `NavigationSplitView { sidebar } content: { list } detail: { detail }`。
+  - 现有三栏都配了宽度约束，并使用了 `.navigationSplitViewStyle(.balanced)`。
 - `ArxivDailyReader/Views/PaperDetailView.swift`
-  - The detail column already owns a toolbar.
-  - `TagEditorBar` is attached at the bottom through `safeAreaInset(edge: .bottom)`.
+  - 详情栏已经自带工具栏。
+  - `TagEditorBar` 通过 `safeAreaInset(edge: .bottom)` 挂在底部。
 
-##### 1.2 Apple platform capabilities
+##### 1.2 Apple 平台能力
 
-According to Apple's WWDC23 session `Inspectors in SwiftUI`:
+参考 Apple WWDC23 的 `Inspectors in SwiftUI`：
 
-1. An `inspector` can attach directly to the detail path of a `NavigationSplitView`.
-2. A Boolean state can control inspector visibility.
-3. An inspector supports independent column width configuration.
-4. Inspector content can use system controls for toolbars and segmented switching.
+1. `inspector` 可以直接挂在 `NavigationSplitView` 的 detail 路径上。
+2. 用一个布尔状态即可控制 inspector 显隐。
+3. inspector 支持独立配置列宽。
+4. inspector 内部可以直接使用系统控件做工具栏和分段切换。
 
-The most suitable fourth-column structure is therefore:
+因此第四栏最稳妥的结构是：
 
-- Keep the main structure as a three-column `NavigationSplitView`.
-- Use an `inspector` for the fourth column.
-- Build the inspector's panel switcher inside its content using `Picker + .segmented`.
+- 主结构保持三栏 `NavigationSplitView`。
+- 第四栏使用原生 `inspector`。
+- 面板切换放在 inspector 内容区顶部，用 `Picker + .segmented` 实现。
 
-#### 2. Target Structure
+#### 2. 目标结构
 
-##### 2.1 Top-level container: `ContentView`
+##### 2.1 顶层容器：`ContentView`
 
-Add basic inspector state to `ContentView`:
+在 `ContentView` 里新增两个基础状态：
 
 - `isInspectorPresented: Bool`
 - `selectedInspectorPanel: PaperInspectorPanel`
 
-Recommended responsibilities:
+职责划分：
 
-1. `ContentView`, as the main window container, owns inspector visibility state.
-2. `ContentView` passes the currently selected `PaperSummary?` to the inspector container.
-3. Attach the inspector to the `detail` path so it semantically belongs to the current paper's details, not the sidebar or list.
+1. `ContentView` 作为主窗口容器，持有 inspector 的显隐状态。
+2. `ContentView` 把当前选中的 `PaperSummary?` 传给 inspector 容器。
+3. 把 inspector 挂在 `detail` 路径上，让它在语义上归属于当前论文详情，而不是侧边栏或列表。
 
-Target structure:
+目标层级：
 
-- Keep the three-column `NavigationSplitView`.
+- 保留三栏 `NavigationSplitView`。
 - `PaperDetailView(...)`
-  - Contains detail content and the bottom `TagEditorBar`.
-  - Exposes an inspector toggle callback.
-  - Has `.inspector(isPresented:)` attached by the outer or detail layer.
+  - 包含详情正文和底部 `TagEditorBar`。
+  - 对外暴露 inspector 切换回调。
+  - 由外层或 detail 层挂载 `.inspector(isPresented:)`。
 
-##### 2.2 Inspector container: `PaperInspectorView`
+##### 2.2 Inspector 容器：`PaperInspectorView`
 
-Add a dedicated inspector container view with these responsibilities:
+新增专门的 inspector 容器视图，负责：
 
-1. Provide a fixed top panel-switching area.
-2. Switch the content area based on `selectedInspectorPanel`.
-3. Provide a shared empty state when `paper == nil`, instead of separate handling in each business panel.
-4. Provide stable attachment points for future `Notes` and `Chat` features.
+1. 提供固定的顶部面板切换区。
+2. 根据 `selectedInspectorPanel` 切换内容区。
+3. 当 `paper == nil` 时提供统一的空状态，不用每个业务面板各自写一套。
+4. 为后续 `Notes` 和 `Chat` 提供稳定的挂载点。
 
-Suggested structure:
+建议结构：
 
-- Top: `Picker(selection:)`
-  - `pickerStyle(.segmented)`
-  - Icons only, with no visible text.
-- Below: `Group` / `switch selectedInspectorPanel`
-  - Show a shared empty state when `paper == nil`.
-  - Show the selected panel's placeholder container when `paper != nil`.
+- 顶部：`Picker(selection:)`
+  - `.pickerStyle(.segmented)`
+  - 只显示图标，不显示文字。
+- 下方：`Group` / `switch selectedInspectorPanel`
+  - `paper == nil` 时显示统一空状态。
+  - `paper != nil` 时显示对应面板的占位容器。
 
-##### 2.3 Panel enum: `PaperInspectorPanel`
+##### 2.3 面板枚举：`PaperInspectorPanel`
 
-Add a stable enum representing the currently selected fourth-column panel.
+新增一个稳定的枚举，表示当前选中的第四栏面板。
 
-Initial cases:
+初始枚举项：
 
 - `.notes`
 - `.chat`
 
-Enum responsibilities:
+枚举职责：
 
-1. Serve as the `Picker` selection value.
-2. Centralize mappings for icons, `accessibilityIdentifier`, and future localized labels.
-3. Provide a controlled extension point for panels, avoiding scattered hardcoded branches in views.
+1. 作为 `Picker` 的选中值。
+2. 集中管理图标、`accessibilityIdentifier` 和后续本地化文案的映射。
+3. 提供受控的扩展点，避免视图里到处散落硬编码分支。
 
-##### 2.4 Detail toolbar integration
+##### 2.4 详情工具栏集成
 
-Add an inspector toggle button to the macOS toolbar in `PaperDetailView`:
+在 `PaperDetailView` 的 macOS 工具栏里增加一个 inspector 开关按钮：
 
-1. Position: place it in the existing right-side action group without proactively rearranging business buttons.
-2. Purpose: control fourth-column visibility.
-3. Interaction:
-   - When the inspector is visible, clicking closes it.
-   - When it is hidden, clicking opens it and preserves the last selected panel.
+1. 位置：放在现有的右侧操作组里，不主动重排已有业务按钮。
+2. 作用：控制第四栏显隐。
+3. 交互：
+   - inspector 展开时，点击收起。
+   - inspector 收起时，点击展开，并记住上次选中的面板。
 
-The user has explicitly confirmed that the current detail toolbar is not visually crowded, so this requirement does not rearrange existing icons to make room.
+用户已确认当前详情工具栏并不拥挤，所以这次不用为了腾空间去重排旧图标。
 
-##### 2.5 `TagEditorBar` layout constraints
+##### 2.5 `TagEditorBar` 布局约束
 
-The current `TagEditorBar` sits at the bottom of `PaperDetailView` and belongs to detail content.
+当前 `TagEditorBar` 在 `PaperDetailView` 底部，属于详情内容的一部分，必须守住以下约束：
 
-Preserve these requirements:
+1. `TagEditorBar` 继续挂在详情栏底部。
+2. inspector 展开时，`TagEditorBar` 的宽度依然只跟着详情区走。
+3. inspector 里不放标签编辑 UI，也不改变 `TagEditorBar` 的 `safeAreaInset` 挂载点。
 
-1. `TagEditorBar` stays attached below the detail column.
-2. When the inspector opens, `TagEditorBar` continues to match detail width.
-3. The inspector does not contain tag editing UI or change the safe-area attachment point of `TagEditorBar`.
+因此 inspector 必须作为详情栏右侧的独立附加列存在，绝不能把 `PaperDetailView` 本身包进 inspector 里。
 
-The inspector must therefore exist as an additional column to the right of detail; do not wrap `PaperDetailView` itself inside inspector content.
+#### 3. 视图拆分建议
 
-#### 3. Suggested View Decomposition
+##### 3.1 建议新增的视图文件
 
-##### 3.1 Suggested new view files
+- `ArxivDailyReader/Views/PaperInspectorView.swift`：inspector 容器与顶部 segmented picker。
+- `ArxivDailyReader/Views/PaperInspectorNotesPanel.swift`：Notes 面板占位壳。
+- `ArxivDailyReader/Views/PaperInspectorChatPanel.swift`：Chat 面板占位壳。
 
-- `ArxivDailyReader/Views/PaperInspectorView.swift`
-  - Inspector container and top segmented picker.
-- `ArxivDailyReader/Views/PaperInspectorNotesPanel.swift`
-  - Notes panel placeholder shell.
-- `ArxivDailyReader/Views/PaperInspectorChatPanel.swift`
-  - Chat panel placeholder shell.
+现阶段 `Notes` 和 `Chat` 面板先留占位骨架，以后加业务时直接扩对应文件，不把 `ContentView` 和 `PaperDetailView` 撑胖。
 
-At this stage, the `Notes` and `Chat` panels may remain placeholder skeletons. Extend their corresponding files for later features without crowding `ContentView` and `PaperDetailView`.
+##### 3.2 状态与依赖边界
 
-##### 3.2 State and dependency boundaries
+UI 骨架阶段只传最小上下文：
 
-Pass only this minimal context during the UI foundation stage:
-
-- Current `paper: PaperSummary?`
+- 当前 `paper: PaperSummary?`
 - `selectedPanel`
-- Inspector visibility
+- inspector 显隐状态
 
-Do not introduce at this stage:
+本阶段不要引入：
 
-- Note repository reads or writes.
-- arXiv HTML fetching.
-- LLM streaming state.
-- New asynchronous task orchestration.
+- 笔记仓库的读写逻辑。
+- arXiv HTML 抓取。
+- LLM 流式输出状态。
+- 新的异步任务编排。
 
-#### 4. Column Width and Layout Strategy
+#### 4. 列宽与布局策略
 
-##### 4.1 Inspector column width
+##### 4.1 Inspector 列宽
 
-Set independent inspector width constraints, with suggested values:
+给 inspector 设独立的宽度约束，建议值：
 
-- `min`: around 280
-- `ideal`: 320-360
-- `max`: around 420
+- `min`：约 280
+- `ideal`：320–360
+- `max`：约 420
 
-Design principles:
+设计考量：
 
-1. The `Notes` panel needs room for a readable list and input area.
-2. The future `Chat` panel needs room for a message stream and composer, so it must not be too narrow.
-3. Do not compress the detail reading area until it becomes unreadable.
+1. `Notes` 面板需要放得下清晰的列表和输入区。
+2. 后续 `Chat` 面板需要放消息流和输入框，不能太窄。
+3. 不能把详情阅读区挤得没法看。
 
-Exact values may be adjusted during implementation, but the design requires explicit column widths rather than system defaults.
+具体数值可以在实现时微调，但必须显式设置列宽，不要依赖系统默认值。
 
-##### 4.2 Structural stability
+##### 4.2 结构稳定性
 
-Follow the repository's existing macOS layout stability constraints:
+遵循仓库现有的 macOS 布局稳定性约束：
 
-1. Keep the inspector container structure resident and control it through visibility state; avoid frequently creating and destroying nested subtrees during rapid state changes.
-2. Keep a fixed top panel-switcher structure and switch only the content area.
-3. Do not trigger persistence writes in layout paths.
-4. If panel switching causes implicit animation jitter, first disable the relevant animation transaction at the inspector layer rather than changing interaction semantics.
+1. 让 inspector 容器结构常驻，靠显隐状态控制，避免状态快速切换时频繁创建和销毁嵌套子树。
+2. 顶部面板切换栏结构保持固定，只切换下方内容区。
+3. 不要在布局路径里触发持久化写入。
+4. 如果面板切换时出现隐式动画抖动，先在 inspector 层关掉相关动画事务，而不是改交互语义。
 
-#### 5. Connection to Future Features
+#### 5. 与后续功能的衔接
 
-##### 5.1 Future Notes panel integration
+##### 5.1 后续 Notes 面板接入
 
-Later `Notes` work will add:
+后续 `Notes` 会补齐：
 
-1. Loading the current paper's note list.
-2. An entry point for adding notes.
-3. Possible note editing and deletion.
+1. 加载当前论文的笔记列表。
+2. 新增笔记入口。
+3. 笔记的编辑和删除。
 
-This design requires:
+本次设计要求：
 
-- Establish the input shape, scrolling container, and tool-area skeleton of `PaperInspectorNotesPanel` now.
-- Do not implement real data binding in this task.
+- 先把 `PaperInspectorNotesPanel` 的入参形态、滚动容器和工具区骨架立好。
+- 本次不做真实数据绑定。
 
-##### 5.2 Future Chat panel integration
+##### 5.2 后续 Chat 面板接入
 
-The technical direction for the later `Chat` panel is:
+后续 `Chat` 面板的技术方向：
 
-1. Do not embed an HTML page UI directly.
-2. Use extracted paper content from the arXiv HTML version as LLM input context.
-3. Make the panel a conversation UI, not an HTML browser.
+1. 不直接嵌网页 HTML UI。
+2. 从 arXiv HTML 版本提取论文正文作为 LLM 上下文。
+3. 面板本身是对话 UI，不是网页浏览器。
 
-This design requires:
+本次设计要求：
 
-- Reserve a layout skeleton with a message area, input area, and context status indicator in `PaperInspectorChatPanel`.
-- Do not connect networking or the LLM in this task.
+- 在 `PaperInspectorChatPanel` 里预留消息区、输入区和上下文状态提示的布局骨架。
+- 本次不接网络和 LLM。
 
-### i18n
+### 国际化（i18n）
 
-#### New keys
+#### 新增 key
 
-Expected new namespaced keys:
+预计新增带命名空间的 key：
 
 - `content.inspector.toggle`
 - `content.inspector.panel.notes`
@@ -258,173 +253,171 @@ Expected new namespaced keys:
 - `content.inspector.notes.placeholder`
 - `content.inspector.chat.placeholder`
 
-Even if the segmented picker uses icons without visible text, retain the corresponding localization keys for `help`, `accessibilityLabel`, and empty-state copy.
+即便顶部 segmented picker 只展示图标，也要保留对应的本地化 key，给 `help`、`accessibilityLabel` 和空状态文案用。
 
-#### Placeholders
+#### 占位符
 
-- No dynamic placeholders are expected in this requirement.
+- 本需求没有动态占位符。
 
-#### zh-Hans/en mappings
-
-The zh-Hans values below are English translations of the intended Simplified Chinese copy for documentation purposes. Use Simplified Chinese equivalents in the actual localization catalog.
+#### zh-Hans / en 映射
 
 - `content.inspector.toggle`
-  - zh-Hans (English translation): Open or Close the Inspector
-  - en: Toggle Inspector
+  - zh-Hans：打开或关闭检查器
+  - en：Toggle Inspector
 - `content.inspector.panel.notes`
-  - zh-Hans (English translation): Notes
-  - en: Notes
+  - zh-Hans：笔记
+  - en：Notes
 - `content.inspector.panel.chat`
-  - zh-Hans (English translation): Chat
-  - en: Chat
+  - zh-Hans：对话
+  - en：Chat
 - `content.inspector.empty.title`
-  - zh-Hans (English translation): No Paper Selected
-  - en: No Paper Selected
+  - zh-Hans：未选择论文
+  - en：No Paper Selected
 - `content.inspector.empty.description`
-  - zh-Hans (English translation): Select a paper to view inspector content.
-  - en: Select a paper to view inspector content.
+  - zh-Hans：选择一篇论文以查看右侧面板内容。
+  - en：Select a paper to view inspector content.
 - `content.inspector.notes.placeholder`
-  - zh-Hans (English translation): The Notes panel will be connected in a later task.
-  - en: Notes panel will be connected in a follow-up task.
+  - zh-Hans：笔记面板将在后续任务中接入。
+  - en：Notes panel will be connected in a follow-up task.
 - `content.inspector.chat.placeholder`
-  - zh-Hans (English translation): The Chat panel will be connected in a later task.
-  - en: Chat panel will be connected in a follow-up task.
+  - zh-Hans：对话面板将在后续任务中接入。
+  - en：Chat panel will be connected in a follow-up task.
 
-#### Fallback strategy and affected areas
+#### 回退策略与影响范围
 
-1. Put all user-visible text in `ArxivDailyReader/Resources/Localizable.xcstrings`.
-2. When a language is missing, the corresponding control falls back to the catalog's default language.
-3. Changes affect only the fourth-column UI in the macOS main window, leaving existing iOS pages unchanged.
+1. 所有用户可见文案统一放进 `ArxivDailyReader/Resources/Localizable.xcstrings`。
+2. 某语言缺词条时，对应控件回退到 String Catalog 的默认语言。
+3. 改动只影响 macOS 主窗口的第四栏 UI，不影响现有 iOS 页面。
 
-### Test Cases
+### 测试用例
 
-#### Build verification
+#### 构建验证
 
-1. The macOS Debug build passes:
+1. macOS Debug 构建通过：
    - `xcodebuild -scheme ArxivDailyReader -destination "platform=macOS,arch=arm64" -configuration Debug build`
 
-#### Functional verification (manual)
+#### 功能验证（手工）
 
-1. The new detail toolbar button opens and closes the inspector.
-2. The expanded inspector appears to the right of detail, preserving the semantics of the main window's three left columns.
-3. An icon-only segmented picker appears at the top of the inspector.
-4. Switching between `Notes` and `Chat` keeps the top switcher stable and changes content correctly.
-5. The inspector shows a shared empty state when no paper is selected.
-6. When the inspector is expanded, the bottom `TagEditorBar` still spans only the detail area.
+1. 详情工具栏新增按钮可以正常打开和关闭 inspector。
+2. inspector 展开在详情栏右侧，主窗口左侧三栏的语义不变。
+3. inspector 顶部显示纯图标 segmented picker。
+4. 在 `Notes` 和 `Chat` 之间切换时，顶部切换栏稳定不抖动，内容区正确切换。
+5. 未选中论文时，inspector 显示统一空状态。
+6. inspector 展开后，底部 `TagEditorBar` 依然只覆盖详情区宽度。
 
-#### Regression verification
+#### 回归验证
 
-1. Existing favorite, translation, summary, sharing, and other buttons in `PaperDetailView` retain their behavior.
-2. Three-column width constraints in `NavigationSplitView` remain effective.
-3. No persistence writes are added to render paths.
-4. No hardcoded user-visible text is added.
+1. `PaperDetailView` 原有的收藏、翻译、摘要、分享等按钮行为不变。
+2. `NavigationSplitView` 的三栏宽度约束依然生效。
+3. 渲染路径中没有新增持久化写入。
+4. 没有新增硬编码的用户可见文案。
 
-## Development Plan
+## 开发计划
 
-Related design: [Design Document](#design-document).
+关联设计：[设计文档](#设计文档)。
 
-### Stage 1: Basic Inspector Container
+### Stage 1: 基础 Inspector 容器
 
-#### Task #1: Establish top-level inspector state and attachment
+#### Task #1: 建立顶层 inspector 状态并挂载
 
 **Status:** Designed
 
 **Files:** Modify `ArxivDailyReader/ContentView.swift`
 
-- Functionality: introduce fourth-column state in `ContentView` and attach the inspector to the detail path.
-- Implementation notes:
-  - Add `isInspectorPresented` and `selectedInspectorPanel`.
-  - Preserve the existing three-column `NavigationSplitView` structure.
-  - Explicitly configure inspector column widths.
-- Expected validation: the build passes; the control shows and hides the right-side fourth column.
+- 功能说明：在 `ContentView` 引入第四栏状态，并将 inspector 挂载到 detail 路径。
+- 实现要点：
+  - 新增 `isInspectorPresented` 和 `selectedInspectorPanel`。
+  - 保留原有三栏 `NavigationSplitView` 结构。
+  - 显式配置 inspector 列宽。
+- 预期验证结果：构建通过，控制状态可以正常展开和收起右侧第四栏。
 
-#### Task #2: Add the inspector container and panel switcher
+#### Task #2: 新增 inspector 容器和面板切换栏
 
 **Status:** Designed
 
 **Files:** Create `ArxivDailyReader/Views/PaperInspectorView.swift`
 
-- Functionality: establish `PaperInspectorView` and its top icon-only segmented picker.
-- Implementation notes:
-  - Define the `PaperInspectorPanel` enum.
-  - Use `Picker + .segmented` to switch between `notes` and `chat`.
-  - Keep a fixed skeleton and switch only the content area.
-- Expected validation: panel switching preserves structural stability and the correct selected state.
+- 功能说明：实现 `PaperInspectorView` 及其顶部的纯图标 segmented picker。
+- 实现要点：
+  - 定义 `PaperInspectorPanel` 枚举。
+  - 用 `Picker + .segmented` 在 `notes` 和 `chat` 之间切换。
+  - 保持外层骨架固定，只切换下方内容区。
+- 预期验证结果：切换面板时结构稳定、选中状态正确。
 
-#### Task #3: Integrate the inspector toggle into the detail toolbar
+#### Task #3: 在详情工具栏接入 inspector 切换按钮
 
 **Status:** Designed
 
 **Files:** Modify `ArxivDailyReader/Views/PaperDetailView.swift`
 
-- Functionality: add a fourth-column visibility button to the macOS toolbar in `PaperDetailView`.
-- Implementation notes:
-  - Preserve existing toolbar grouping and visual layout without additional compression.
-  - Provide localized `help` and `accessibilityLabel`, plus an `accessibilityIdentifier`, for the new button.
-  - Connect it to `ContentView` state through a callback or binding.
-- Expected validation: existing detail toolbar behavior does not regress; the new button reliably toggles the fourth column.
+- 功能说明：在 `PaperDetailView` 的 macOS 工具栏中加入第四栏显隐按钮。
+- 实现要点：
+  - 保持现有工具栏分组和视觉布局，不额外挤压按钮。
+  - 给新按钮加上本地化的 `help`、`accessibilityLabel` 和 `accessibilityIdentifier`。
+  - 通过回调或绑定连接到 `ContentView` 的状态。
+- 预期验证结果：原有详情工具栏无回归，新按钮可稳定切换第四栏。
 
-#### Task #4: Preserve the bottom TagEditorBar layout boundary
+#### Task #4: 验证底部 TagEditorBar 的布局边界
 
 **Status:** Designed
 
 **Files:** Verify `ArxivDailyReader/Views/PaperDetailView.swift`
 
-- Functionality: verify that the bottom `TagEditorBar` continues to follow only detail width after inspector integration.
-- Implementation notes:
-  - Keep the inspector out of `PaperDetailView.safeAreaInset(edge: .bottom)`.
-  - Check that detail and tag bar widths track correctly when expanding and collapsing the inspector.
-- Expected validation: TagEditorBar does not extend beneath the inspector and remains stable in both empty and content states.
+- 功能说明：确认接入 inspector 后，底部 `TagEditorBar` 依然只跟随详情栏宽度。
+- 实现要点：
+  - 不要把 inspector 放进 `PaperDetailView.safeAreaInset(edge: .bottom)` 里。
+  - 检查展开和收起 inspector 时，详情区和标签栏宽度同步变化。
+- 预期验证结果：`TagEditorBar` 不会延伸到 inspector 下方，空状态和有内容时都稳定。
 
-#### Task #5: Minimal localization and build verification
+#### Task #5: 补齐最小本地化资源并做构建验证
 
 **Status:** Designed
 
 **Files:** Modify `ArxivDailyReader/Resources/Localizable.xcstrings`
 
-- Functionality: add the minimal i18n resources required by the UI foundation and run the macOS build.
-- Implementation notes:
-  - Add inspector-related String Catalog keys.
-  - Run the macOS arm64 Debug build.
-- Expected validation: the build passes with no new hardcoded user-visible text.
+- 功能说明：补齐 UI 骨架所需的最小 i18n 文案，跑通 macOS 构建。
+- 实现要点：
+  - 在 String Catalog 中添加 inspector 相关 key。
+  - 执行 macOS arm64 Debug 构建。
+- 预期验证结果：构建通过，没有新增硬编码的用户可见文案。
 
-### Stage 2: Panel Skeletons and Future Integration Points
+### Stage 2: 面板骨架与后续扩展点
 
-#### Task #6: Establish the Notes panel placeholder skeleton
+#### Task #6: 搭建 Notes 面板占位骨架
 
 **Status:** Designed
 
 **Files:** Create `ArxivDailyReader/Views/PaperInspectorNotesPanel.swift`
 
-- Functionality: provide a stable inspector subview shell for future paper-level note integration.
-- Implementation notes:
-  - Add `PaperInspectorNotesPanel`.
-  - Provide a basic list, input, or placeholder layout without connecting real data.
-  - Reserve an input parameter for the current paper context.
-- Expected validation: switching to Notes shows stable placeholder UI with no data pipeline dependency.
+- 功能说明：为后续论文笔记功能搭好稳定的子视图外壳。
+- 实现要点：
+  - 新增 `PaperInspectorNotesPanel`。
+  - 提供基础列表、输入区或占位布局，不接真实数据。
+  - 预留当前论文上下文的入参。
+- 预期验证结果：切换到 Notes 显示稳定的占位 UI，不依赖数据管线。
 
-#### Task #7: Establish the Chat panel placeholder skeleton
+#### Task #7: 搭建 Chat 面板占位骨架
 
 **Status:** Designed
 
 **Files:** Create `ArxivDailyReader/Views/PaperInspectorChatPanel.swift`
 
-- Functionality: provide a stable shell for future LLM conversations using arXiv HTML paper content as context.
-- Implementation notes:
-  - Add `PaperInspectorChatPanel`.
-  - Reserve message, input, and context indicator areas.
-  - Keep embedded HTML page UI, networking, and LLM integration out of this stage.
-- Expected validation: switching to Chat shows stable placeholder UI with a structure suitable for later extension.
+- 功能说明：为后续基于 arXiv HTML 正文的 LLM 对话搭好稳定外壳。
+- 实现要点：
+  - 新增 `PaperInspectorChatPanel`。
+  - 预留消息区、输入区和上下文状态提示区。
+  - 本阶段不引入内嵌网页 UI、网络请求或 LLM 调用。
+- 预期验证结果：切换到 Chat 显示稳定的占位 UI，结构便于后续扩展。
 
-#### Task #8: Regression verification and plan updates
+#### Task #8: 回归验证与更新计划状态
 
 **Status:** Designed
 
-**Files:** Verify `ArxivDailyReader/ContentView.swift`; Modify the Development Plan section of the current requirement document.
+**Files:** Verify `ArxivDailyReader/ContentView.swift`; Modify 当前需求文档的开发计划章节。
 
-- Functionality: complete incremental validation of the fourth-column UI foundation and update plan status.
-- Implementation notes:
-  - Perform manual regression checks of the macOS main window.
-  - Update tasks through `Designed -> Coding -> Testing -> Finished`.
-  - Record requirements discovered outside the current scope in a follow-up plan instead of expanding this implementation.
-- Expected validation: the fourth-column UI foundation is complete, while concrete Notes/Chat functionality remains scoped to later tasks.
+- 功能说明：完成第四栏 UI 骨架的整体验收，并更新计划状态。
+- 实现要点：
+  - 对 macOS 主窗口做一遍手工回归检查。
+  - 按 `Designed -> Coding -> Testing -> Finished` 更新各任务状态。
+  - 过程中发现的超范围需求记到后续计划里，不在本轮顺手扩写。
+- 预期验证结果：第四栏 UI 基础骨架交付完成，具体的 Notes / Chat 业务留在后续任务推进。

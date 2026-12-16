@@ -1,4 +1,4 @@
 interface:
-  display_name: "SwiftUI macOS Settings Pattern"
-  short_description: "Build native SwiftUI macOS settings"
-  default_prompt: "Use $swiftui-macos-settings-window-pattern to create or refactor a SwiftUI macOS Settings window with stable layout, correct form fields, and appropriate persistence."
+  display_name: "SwiftUI macOS 设置窗口规范"
+  short_description: "构建贴近原生体验的 SwiftUI macOS 设置窗口"
+  default_prompt: "请使用 $swiftui-macos-settings-window-pattern，搭建或重构一个布局稳定、表单规范、持久化模式恰当的 SwiftUI macOS 设置窗口。"

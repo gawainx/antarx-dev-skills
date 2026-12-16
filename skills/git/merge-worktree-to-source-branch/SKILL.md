@@ -1,26 +1,26 @@
 ---
 name: merge-worktree-to-source-branch
-description: Use when the user asks to integrate a temporary worktree's changes back into the source branch, root branch, or main code directory. Automatic integration supports only fast-forward ref updates to a target branch that is not checked out.
+description: 当用户要求把临时 worktree 的改动合并回源分支、根分支或主代码目录时使用。自动集成只支持对「未被任何 worktree 检出」的目标分支执行 fast-forward 引用更新。
 ---
 
-# Merge a Worktree Back to the Source Branch
+# 将 Worktree 合并回源分支
 
-## Operational boundaries
+## 操作红线
 
-Do not switch branches in any existing worktree. Automatic integration only fast-forwards the target ref with `git fetch . <source-branch>:<target-branch>`; do not merge, rebase, force, create a worktree, or push. When this path is unavailable, explain the blocker and provide a manual procedure. Do not bypass Git's protection for checked-out branches.
+不要在任何现有 worktree 里切分支。自动集成只允许用 `git fetch . <source-branch>:<target-branch>` 对目标分支做 fast-forward 更新——不做 merge、不 rebase、不 force、不新建 worktree、也不 push。一旦不满足这个条件，直接说明卡在哪里，并给出手工操作步骤；绝不要绕过 Git 对已检出分支的保护机制。
 
-## Checks and execution
+## 检查与执行步骤
 
-1. Run `git worktree list --porcelain`, `git status --short --branch`, and `git branch --show-current` sequentially to identify the current temporary worktree, source branch, target branch, and actual code directory. Ask if the target is unclear; do not guess the main branch name.
-2. Require a clean source worktree and verify both branches with `git rev-parse --verify refs/heads/<branch>`. Do not integrate a branch into itself. If both branches already point to the same commit, report that no update is needed.
-3. Check the worktree list to see whether any worktree, including the current one, has the target branch checked out. If so, stop automatic integration and identify the directory using it. Do not use `--update-head-ok` or direct ref updates to bypass protection.
-4. Check whether a fast-forward is possible with `git merge-base --is-ancestor <target-branch> <source-branch>`. If not, stop automatic integration and explain that a manual merge is required.
-5. Describe the source path, source branch, target branch, and ref-only update. Recheck branch occupancy and commit positions immediately before execution; reassess if the state has changed.
-6. Run `git fetch . <source-branch>:<target-branch>`. On failure, inspect the cause; do not retry with force or other bypass options.
-7. Use `git rev-parse` to verify that both branches point to the same commit and inspect the current worktree status. Report the actual update; do not describe a ref update as refreshing files in other directories.
+1. 按顺序执行 `git worktree list --porcelain`、`git status --short --branch` 和 `git branch --show-current`，确认当前的临时 worktree、源分支、目标分支和实际代码目录。目标分支不明确就问用户，不要瞎猜主分支名字。
+2. 确认源 worktree 工作区干净，并用 `git rev-parse --verify refs/heads/<branch>` 核实源分支和目标分支都存在。不能把分支合并到它自己。如果两个分支已经指向同一个 commit，直接告知无需更新。
+3. 查看 worktree 列表，确认有没有任何 worktree（包括当前这个）正检出着目标分支。如果有，立刻停止自动集成，并指出是哪个目录占着它；绝不要用 `--update-head-ok` 或直接改 ref 的方式硬绕过去。
+4. 用 `git merge-base --is-ancestor <target-branch> <source-branch>` 检查能不能 fast-forward。如果不能，停止自动集成，并说明需要手工合并。
+5. 执行前先交代清楚源路径、源分支、目标分支，以及本次只更新分支引用（ref）。动手前一刻再复查一遍分支占用情况和 commit 位置，如果状态变了就重新评估。
+6. 执行 `git fetch . <source-branch>:<target-branch>`。如果失败，查清原因；绝不要加 force 或其他绕过参数重试。
+7. 用 `git rev-parse` 确认两个分支现在指向同一个 commit，并检查当前 worktree 状态。如实汇报实际更新的内容——不要把“更新了分支引用”说成“刷新了其他目录里的文件”。
 
-## Manual procedures
+## 手工处理指引
 
-If the target branch is checked out, provide commands to enter its directory, inspect its status, and merge the source branch for the user to review; do not execute them. Use `git merge --ff-only <source-branch>` when a fast-forward is possible. If the branches have diverged, explain that a regular merge and potential conflict resolution are needed.
+如果目标分支正被某个 worktree 检出，给出进入该目录、检查状态、合并源分支的命令供用户审核，但不要替用户执行。能 fast-forward 时建议用 `git merge --ff-only <source-branch>`；如果两个分支已经分叉，说明需要普通 merge 并可能要解冲突。
 
-If the target branch is not checked out but has diverged, a manual procedure may create a target worktree and merge there. Creating worktrees, switching branches, resolving conflicts, and pushing are not automatic follow-up actions of this skill.
+如果目标分支没被检出、但已经和源分支分叉，可以给用户提供手工方案：新建一个目标分支的 worktree，在里面做合并。建 worktree、切分支、解冲突和 push 都不属于本技能的自动后续操作。

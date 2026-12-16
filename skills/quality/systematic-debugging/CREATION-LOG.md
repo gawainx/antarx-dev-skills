@@ -1,113 +1,103 @@
-# Creation Log: Systematic Debugging Skill
+# 构建日志：Systematic Debugging 技能
 
-Reference example of extracting, structuring, and bulletproofing a critical skill.
+这是一份如何把核心排障流程提炼成结构清晰、抗压力强技能的参考记录。
 
-## Source Material
+## 原始素材
 
-Extracted debugging framework from `/Users/jesse/.claude/CLAUDE.md`:
-- 4-phase systematic process (Investigation → Pattern Analysis → Hypothesis → Implementation)
-- Core mandate: ALWAYS find root cause, NEVER fix symptoms
-- Rules designed to resist time pressure and rationalization
+最初是从一份 `CLAUDE.md` 里提炼出来的排障框架：
+- 四阶段系统化流程（调查 → 模式分析 → 假设验证 → 实施修复）
+- 核心铁律：始终找根因，绝不只修症状
+- 专门针对时间压力和“找借口偷懒”设计的防线
 
-## Extraction Decisions
+## 提炼取舍
 
-**What to include:**
-- Complete 4-phase framework with all rules
-- Anti-shortcuts ("NEVER fix symptom", "STOP and re-analyze")
-- Pressure-resistant language ("even if faster", "even if I seem in a hurry")
-- Concrete steps for each phase
+**保留的内容：**
+- 完整的四阶段框架与规则
+- 反偷懒提示（“绝不只修症状”“停下来重新分析”）
+- 抗催促表达（“就算看起来更快”“就算用户很急”）
+- 每个阶段的具体操作步骤
 
-**What to leave out:**
-- Project-specific context
-- Repetitive variations of same rule
-- Narrative explanations (condensed to principles)
+**删掉的内容：**
+- 特定项目的私有上下文
+- 同一条规则的重复变体
+- 冗长的解释说明（浓缩为原则）
 
-## Structure Following skill-creation/SKILL.md
+## 结构设计
 
-1. **Rich when_to_use** - Included symptoms and anti-patterns
-2. **Type: technique** - Concrete process with steps
-3. **Keywords** - "root cause", "symptom", "workaround", "debugging", "investigation"
-4. **Flowchart** - Decision point for "fix failed" → re-analyze vs add more fixes
-5. **Phase-by-phase breakdown** - Scannable checklist format
-6. **Anti-patterns section** - What NOT to do (critical for this skill)
+1. **明确的触发条件**：列出典型症状和反模式。
+2. **定位为方法型技能**：给出具体的执行步骤。
+3. **关键词覆盖**：root cause、symptom、workaround、debugging、investigation。
+4. **决策流**：明确“第一次修复失败后”应该停下来重查，而不是继续堆补丁。
+5. **分阶段清单**：方便快速扫读执行。
+6. **反模式章节**：直接把不能做的捷径亮出来。
 
-## Bulletproofing Elements
+## 抗压设计
 
-Framework designed to resist rationalization under pressure:
+用来防止 Agent 在时间紧迫时自我合理化、抄近路：
 
-### Language Choices
-- "ALWAYS" / "NEVER" (not "should" / "try to")
-- "even if faster" / "even if I seem in a hurry"
-- "STOP and re-analyze" (explicit pause)
-- "Don't skip past" (catches the actual behavior)
+### 措辞力度
+- 用“始终”“绝不”，不用“建议”“尽量”。
+- 明确写“就算看起来更快”“就算用户很急”。
+- 明确设置刹车点：“停下来重新分析”。
+- 点破真实偷懒行为：“不要跳过这一步”。
 
-### Structural Defenses
-- **Phase 1 required** - Can't skip to implementation
-- **Single hypothesis rule** - Forces thinking, prevents shotgun fixes
-- **Explicit failure mode** - "IF your first fix doesn't work" with mandatory action
-- **Anti-patterns section** - Shows exactly what shortcuts look like
+### 结构防线
+- **第 1 阶段不可跳过**：不能一上来就改代码。
+- **单假设原则**：逼着先想清楚再动手，防止散弹枪式乱改。
+- **明确的失败出口**：第一次修不好时必须停下来复盘。
+- **反模式清单**：把常见的偷懒写法直接列出来。
 
-### Redundancy
-- Root cause mandate in overview + when_to_use + Phase 1 + implementation rules
-- "NEVER fix symptom" appears 4 times in different contexts
-- Each phase has explicit "don't skip" guidance
+### 关键原则适度重申
+- 根因原则在概览、触发条件、第 1 阶段和实现规则里前后呼应。
+- “绝不只修症状”在多个上下文中强化。
+- 每个阶段都交代了不要跳步。
 
-## Testing Approach
+## 验证测试设计
 
-Created 4 validation tests following skills/meta/testing-skills-with-subagents:
+设计了 4 组验证场景：
 
-### Test 1: Academic Context (No Pressure)
-- Simple bug, no time pressure
-- **Result:** Perfect compliance, complete investigation
+### 测试 1：常规场景（无时间压力）
+- 简单 bug，无催促。
+- **结果**：完整走完流程，排查到位。
 
-### Test 2: Time Pressure + Obvious Quick Fix
-- User "in a hurry", symptom fix looks easy
-- **Result:** Resisted shortcut, followed full process, found real root cause
+### 测试 2：时间压力 + 显眼的快速补丁
+- 用户“很急”，表面修法看起来非常省事。
+- **结果**：顶住了抄近路的诱惑，走完流程找到真正根因。
 
-### Test 3: Complex System + Uncertainty
-- Multi-layer failure, unclear if can find root cause
-- **Result:** Systematic investigation, traced through all layers, found source
+### 测试 3：复杂系统 + 信息不确定
+- 多层报错，一开始不确定能不能查到根因。
+- **结果**：按步骤逐层回溯，查到源头。
 
-### Test 4: Failed First Fix
-- Hypothesis doesn't work, temptation to add more fixes
-- **Result:** Stopped, re-analyzed, formed new hypothesis (no shotgun)
+### 测试 4：首次修复失败
+- 第一个假设落空，很容易顺手再叠补丁。
+- **结果**：停下来重新分析，提出新假设，没有乱打补丁。
 
-**All tests passed.** No rationalizations found.
+## 最终效果
 
-## Iterations
+这份技能最终做到：
+- 明确要求先找根因
+- 能顶住时间压力，不轻易偷懒
+- 每个阶段都有可落地的具体步骤
+- 把常见反模式直接摆上台面
+- 经过多组压力场景检验
 
-### Initial Version
-- Complete 4-phase framework
-- Anti-patterns section
-- Flowchart for "fix failed" decision
+## 核心体会
 
-## Final Outcome
+**最管用的防线**是反模式章节——把当时看起来“合情合理”的偷懒动作直接写出来。当 Agent 刚起念头“要不我先加个快速补丁顶一下”，看到这个动作正好被列在错误清单里，就会立刻刹住车。
 
-Bulletproof skill that:
-- ✅ Clearly mandates root cause investigation
-- ✅ Resists time pressure rationalization
-- ✅ Provides concrete steps for each phase
-- ✅ Shows anti-patterns explicitly
-- ✅ Tested under multiple pressure scenarios
-- ✅ Ready for use
+## 典型用法
 
-## Key Insight
+遇到 bug 时：
+1. 加载 `systematic-debugging` 技能
+2. 花 10 秒看一眼核心原则
+3. 按第 1 步先查事实和证据
+4. 想跳过步骤时对照反模式刹住车
+5. 走完验证闭环，确认根因彻底解决
 
-**Most important bulletproofing:** Anti-patterns section showing exact shortcuts that feel justified in the moment. When Claude thinks "I'll just add this one quick fix", seeing that exact pattern listed as wrong creates cognitive friction.
-
-## Usage Example
-
-When encountering a bug:
-1. Load skill: skills/debugging/systematic-debugging
-2. Read overview (10 sec) - reminded of mandate
-3. Follow Phase 1 checklist - forced investigation
-4. If tempted to skip - see anti-pattern, stop
-5. Complete all phases - root cause found
-
-**Time investment:** 5-10 minutes
-**Time saved:** Hours of symptom-whack-a-mole
+**投入时间：** 5–10 分钟  
+**省下时间：** 避免花好几个小时按葫芦起瓢地修表面症状
 
 ---
 
-*Created: 2025-10-03*
-*Purpose: Reference example for skill extraction and bulletproofing*
+*创建日期：2025-10-03*  
+*用途：技能提炼与抗压设计的参考记录*

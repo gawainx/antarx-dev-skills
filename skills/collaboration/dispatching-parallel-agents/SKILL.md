@@ -1,50 +1,50 @@
 ---
 name: dispatching-parallel-agents
-description: Use when two or more tasks are independent, share no state, and have no sequential dependencies, to dispatch subagents in parallel for troubleshooting and implementation.
+description: 当有两个及以上彼此独立、不共享状态、也没有先后依赖的任务时使用，把它们分派给多个并行子 Agent 同步排查或实现。
 ---
 
-# Dispatching Parallel Agents
+# 并行分派子 Agent
 
-## Core principle
+## 核心思路
 
-Assign one agent to each independent problem domain, work concurrently, and integrate the results afterward.
+每个独立的问题域分给一个专属 Agent，并行干活，最后统一汇总和验证。
 
-## When to use
+## 什么时候用
 
-- Failures span different test files or subsystems with clearly independent root causes.
-- Each problem can progress without findings from the others.
-- Agents will not compete for the same state or edit surface.
+- 报错分布在互不相关的测试文件或子系统里，根因明显彼此独立。
+- 每个任务不用等别的结果就能独立推进。
+- 各个 Agent 不会抢同一份状态或改同一块代码。
 
-Do not use when:
+以下情况不要用：
 
-- Problems are closely related, so fixing one may affect another.
-- A global understanding of the system must come first.
-- File conflicts or interference with shared resources would occur.
+- 几个问题互相牵连，修好一个可能顺带影响另一个。
+- 必须先搞清全局架构才能下手。
+- 并行改下去会撞文件冲突或抢占共享资源。
 
-## Execution pattern
+## 执行流程
 
-1. Group work by problem domain: files, subsystems, or error clusters.
-2. Give each agent one clear goal and explicit constraints.
-3. Dispatch agents in parallel.
-4. Review returned results for conflicts, validate the complete result, and integrate.
+1. 按问题域分组：按文件、子系统或报错簇把活拆开。
+2. 给每个 Agent 定一个清晰的目标和明确边界。
+3. 并行派发出去。
+4. 回收结果，检查有没有改动冲突，跑完整验证后再集成。
 
-## Task prompt requirements
+## 给子 Agent 下任务的要求
 
-- Focus: assign only one problem domain.
-- Self-contained context: provide sufficient context, errors, and test names.
-- Explicit constraints: specify whether production code may change or only tests.
-- Explicit output: require root cause, change summary, and validation results.
+- 聚焦单一问题域：一个 Agent 只管一件事。
+- 上下文自足：把相关背景、报错信息和测试名一次给全。
+- 边界写死：明确告诉它能不能改生产代码，还是只许改测试。
+- 输出写清：要求返回根因、改动摘要和验证结果。
 
-## Common mistakes
+## 常见踩坑
 
-- Overly broad tasks that let agents lose focus.
-- Asking only to "fix the race" without location details.
-- Missing constraints that lead to broad refactoring.
-- Skipping final integrated validation.
+- 任务范围太大，Agent 干着干着跑偏。
+- 只丢一句“修一下竞态问题”，不给具体文件或位置。
+- 没写限制条件，导致 Agent 顺手做了一堆大重构。
+- 回收后跳过最终的整体集成验证。
 
-## Validation loop
+## 回收验证闭环
 
-1. Review each agent's summary.
-2. Check for conflicting edits and coverage gaps.
-3. Run the full suite or targeted regression checks.
-4. Spot-check for systematic incorrect fixes.
+1. 逐个看完每个 Agent 的汇报摘要。
+2. 检查有没有冲突改动，以及有没有漏掉的覆盖面。
+3. 跑全量测试或针对性的回归测试。
+4. 抽查一下，防止出现系统性的错误修法。

@@ -1,4 +1,4 @@
 interface:
-  display_name: "Writing Flavor Review"
-  short_description: "Review unsupported claims and awkward or AI-sounding prose"
-  default_prompt: "Use $writing-flavor-review to review this article for awkward or AI-sounding prose, listing each location and original sentence, specific issue, and suggested revision."
+  display_name: "文风与 AI 味审查"
+  short_description: "排查文章里没证据的猜测、虚空纠偏与 AI 味表达，给出精准改法"
+  default_prompt: "请使用 $writing-flavor-review，通读这篇文章并排查生硬或 AI 味表达，按「位置与原句 -> 具体问题 -> 修改建议」列出结果。"

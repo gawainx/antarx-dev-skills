@@ -1,74 +1,74 @@
 ---
 name: requirement-clarification
-description: Clarify goals, scope, and acceptance criteria when the user explicitly asks to clarify, reorganize, or continue confirming requirements. Ordinary design, planning, or implementation requests do not trigger this skill automatically.
+description: 当用户明确要求澄清、梳理或继续确认需求时使用，用来对齐目标、范围和验收标准。普通的设计、规划或直接开发请求不会自动触发本技能。
 ---
 
-# Requirement Clarification
+# 需求澄清
 
-## 1. Understand the user's requirement
+## 1. 先搞懂用户到底要什么
 
-Read the user's current description and relevant conversation first. Identify who encounters what problem in which scenario, the desired outcome, explicit constraints, and how completion will be judged. Briefly restate your understanding. Mark missing information for verification; do not invent answers.
+先通读用户当前的描述和相关对话，理清几件事：谁在什么场景下遇到了什么问题、想要什么结果、有哪些明确限制、最后怎么判断算做完了。用简短的话把你的理解复述出来；缺少的信息先标出来待核实，绝不要自己瞎编答案。
 
-Identify ambiguous core concepts that could change scope, inspect the repository with those gaps in mind, then confirm them with the user. Do not directly replace the user's concepts with technical patterns or let existing modules define the requirement's scope.
+找出那些含义模糊、会影响需求范围的核心概念，带着这些疑问去查代码库，查完再找用户确认。不要直接用技术术语替换用户说的概念，也不要让现有模块的划分反过来框死需求范围。
 
-When the user corrects your understanding, update the requirement, withdraw conclusions based on the old interpretation, and continue.
+只要用户纠正了你的理解，就立刻更新需求、推翻基于旧理解得出的结论，再往下推进。
 
-## 2. Research project context and external sources
+## 2. 调研项目现状和外部资料
 
-Requirement research must cover the target project's code and documents, its corresponding DEVONthink group, and the internet. The target project is the code repository for the requirement that triggered this skill. Derive all project sources from that repository and user-provided context; do not source them from, or fall back to, the skill's source repository or installation directory.
+需求调研必须覆盖三个来源：目标项目的代码和文档、该项目对应的 DEVONthink 分组，以及互联网资料。这里的「目标项目」是指触发本次需求的代码仓库——所有项目信息都只能从目标仓库和用户提供的上下文里获取，绝不要从本技能自己的源码仓库或安装目录里找，也不要兜底去查本技能仓库。
 
-Use `rg` and `rg --files` to find relevant source code and documents, skipping dependency, cache, and build directories. Verify current behavior, existing capabilities, and actual limitations.
+用 `rg` 和 `rg --files` 查找目标仓库里的相关源码和文档，跳过依赖、缓存和构建产物目录，核实当前行为、已有能力和实际限制。
 
-Read `AGENTS.md` and `AGENTS.*.md` in the target repository, extract their designated DEVONthink groups, and combine them with sources explicitly provided by the user. Follow explicit user restrictions or replacements of the search scope. Discover whether DEVONthink MCP is available through the current environment's tool discovery mechanism. Search and read relevant requirements, designs, decisions, and other material within those groups and their subgroups; do not expand to the whole database by default. If no group is configured and the user supplied no source, ask for one. If a link is inaccessible or tools are unavailable, explain the specific blocker and continue other feasible research; do not mark blocked searches as completed.
+读取目标仓库里的 `AGENTS.md` 和 `AGENTS.*.md`，找出里面指定的 DEVONthink 分组，再结合用户明确提供的资料来源一起查；如果用户限定了搜索范围或指定了替代来源，以用户为准。通过当前环境的工具发现机制确认 DEVONthink MCP 是否可用。只在这些指定分组及其子分组里检索和阅读相关的需求、设计、决策等文档，默认不要扩大到整个数据库。如果仓库里没配分组、用户也没给来源，就主动问用户。如果链接打不开或工具不可用，直接说明具体卡在哪里，然后继续做其他能做的调研——不要把没查成的来源标成已完成。
 
-Cross-check DEVONthink material against the repository's current state, retaining source references for relevant records. Use historical documents to verify facts without automatically inheriting old exclusions such as "out of scope" or "not implemented yet." If an old restriction may still affect the current goal, investigate why and bring conflicts requiring a user decision to the next step. Skill source should describe source-discovery rules only; do not embed actual groups, absolute paths, or other local details from the maintenance environment.
+拿 DEVONthink 里的资料和仓库现状交叉核对，并保留相关记录的来源引用。历史文档只用来核实事实，不要自动照搬里面的旧排除项（比如“不在本次范围内”“暂未实现”）。如果某条旧限制可能还会影响当前目标，查清楚原因，把需要用户拍板的冲突带到下一步。另外，技能源码里只写“怎么找来源”的规则，不要把维护环境里的具体分组名、绝对路径等本地信息写死进去。
 
-Proactively search the internet, especially open-source projects that address similar requirements and their documentation, code, and examples. Understand their capabilities, usage, and limitations without waiting for an unfamiliar term. Compare relevant findings with the user's scenario and repository state, explain what can be reused and under which conditions it does not apply, and cite sources. Do not treat an external implementation as the user's requirement.
+主动上网查资料，特别是解决类似需求的开源项目及其文档、代码和示例，了解它们的能力、用法和局限，不要等碰到陌生词才去搜。把查到的东西和用户场景、仓库现状对比一下，说明哪些能复用、哪些条件不适用，并附上出处。但别把外部项目的实现直接当成用户的需求。
 
-Verify uncertain external terms, product capabilities, or standards using reliable sources first; confirm user-defined concepts in the next step. When resuming or revisiting clarification, reuse research that remains valid and investigate only changes and gaps.
+拿不准的外部术语、产品能力或标准，先查权威资料核实；用户自己定义的概念放到下一步找用户确认。如果是续接或复盘之前的需求澄清，沿用仍然有效的调研结果，只补查变化和缺口即可。
 
-## 3. Resolve questions that affect the requirement
+## 3. 解决会影响需求结论的问题
 
-Check whether unresolved information changes the goal, scope, user-visible behavior, or acceptance criteria. Verify what can be resolved through existing context or research yourself. Ask questions requiring user judgment in the conversation, at most five per round, prioritizing issues that affect later questions.
+先判断：某个还没确定的信息，到底会不会改变目标、范围、用户可见行为或验收标准？能靠现有上下文或自己调研查清楚的，自己先查掉。确实需要用户拍板的问题，直接在对话里问——每轮最多问 5 个，优先问会影响后续判断的关键问题。
 
-Every question must explain the relevant repository state or verified capability gap, its effect on the current requirement, and the decision the user must make. Provide the corresponding file or code location. If no related implementation was found, describe the search scope and gap without inventing a connection. Do not ask a question unless you can explain which requirement conclusion its answer affects.
+每个问题都必须说清楚三件事：相关的仓库现状或已核实的能力缺口、它对当前需求的影响、需要用户做什么决定，并附上对应的文件或代码位置。如果没找到相关实现，直接说明你查了哪些范围、缺了什么，不要硬凑关联。如果一个问题说不清它会改变哪条需求结论，就别问。
 
-For choices between approaches, provide a recommendation, genuinely viable alternatives, and the main differences. For missing facts, ask directly for the information instead of forcing a multiple-choice format.
+如果是方案选型，给出你的推荐方案、真正可行的备选方案，以及它们的核心差异。如果只是缺事实信息，直接问事实就行，别硬拗成选择题。
 
-Wait for the user's answer, update the requirement, then check remaining questions. If no user decision is needed, proceed directly to the next step.
+等用户回复后，更新需求，再看还有没有剩下的问题。如果没有需要用户决定的地方，直接进下一步。
 
-For layout, workflows, states, or relationships, include a concise Mermaid diagram or text sketch when it is clearer than prose, marking boundaries that need discussion.
+涉及界面布局、流程、状态流转或实体关系时，如果画图比纯文字更清楚，就补一张简明的 Mermaid 图或文本示意图，标出需要讨论的边界。
 
-## 4. Present the clarification
+## 4. 输出需求澄清结果
 
-Use this order, combining items when the content is brief:
+按以下顺序整理输出；内容简短时可以把相邻项合并：
 
-- Requirement understanding: user scenario, goal, and expected outcome.
-- Scope and constraints: explicitly included items and items explicitly excluded by the user.
-- Acceptance criteria: observable, verifiable completion conditions.
-- Project connections: relevant repository state, DEVONthink material, limitations, and supporting evidence, with sources. Include findings and sources from open-source implementations when useful.
+- 需求理解：用户场景、目标和预期结果。
+- 范围与约束：明确包含哪些内容，以及用户明确排除的内容。
+- 验收标准：可观察、可验证的完成条件。
+- 项目关联：相关的仓库现状、DEVONthink 资料、已知限制和佐证，附上来源；如果开源实现的调研有参考价值，也一并列出结论和出处。
 
-If user decisions remain unresolved, continue clarification in the conversation instead of writing them into the requirement clarification document. Record only established requirements, facts, and decisions in the document.
+如果还有待用户拍板的事项，继续在对话里把问题聊清楚，不要把未定项写进需求澄清文档。文档里只记录已经确定的需求、事实和决定。
 
-## 5. Save confirmed requirements
+## 5. 保存已确认的需求
 
-Save only when the user requests it or the project workflow requires persistence. For discussion or review alone, respond in the conversation; completing clarification does not automatically authorize writing a document.
+只有在用户要求保存，或者项目流程要求落盘时才写文档。如果只是讨论或评审，直接在对话里回复就行——做完需求澄清不代表自动获得了写文档的授权。
 
-### Choose a save location
+### 选择保存位置
 
-- Use the current environment's tool discovery mechanism to check whether DEVONthink MCP is available.
-- When available, read and invoke `$dt-writing-project-documents` to save this skill's output, following that skill's procedure.
-- Save to `docs/` at the current project root only when MCP is not installed or enabled.
+- 通过当前环境的工具发现机制检查 DEVONthink MCP 是否可用。
+- 可用时，读取并调用 `$dt-writing-project-documents`，按该技能的流程保存。
+- 只有当 DEVONthink MCP 未安装或未启用时，才保存到当前项目根目录的 `docs/` 下。
 
-### Single requirement document
+### 单文档维护
 
-- Default to `r001-short-title.md`, with requirement clarification, design, and development plan as level-two sections in the same document. Write only confirmed clarification now; update the same document for later design and planning without inventing content in advance or creating separate files.
-- Before creation, check the current project's existing requirement documents and IDs. Reuse the document and ID for an existing requirement. For a new one, increment the largest ID, starting at `r001` if none exist. Use at least three digits and no date in the filename.
-- Reuse the established requirement document for later design and planning.
-- Before consolidating existing separate documents, confirm the target and scope and preserve original files and unrelated content. Do not move, delete, or renumber documents merely to adopt a new default.
+- 默认按 `r001-short-title.md` 命名，把需求澄清、设计文档和开发计划作为二级标题放在同一份文档里。这一步只写已经确认的需求澄清，后续设计和规划继续更新这份文档；不要提前编造后面阶段的内容，也不要拆成多个独立文件。
+- 创建前先查当前项目已有的需求文档和编号。如果是已有需求，直接复用原文档和编号；如果是新需求，在现有最大编号上加 1（没有历史文档则从 `r001` 开始）。编号至少三位，文件名里不要带日期。
+- 后续做设计和开发计划时，继续复用这份已经建好的需求文档。
+- 如果要把以前拆开的旧文档合并到一起，必须先和用户确认目标和范围，保留原始文件和无关内容。不要仅仅为了套用新默认规范就擅自移动、删除或重编历史文档的编号。
 
-### Local storage
+### 本地保存
 
-Use `<project-root>/docs/r001-short-title.md`, creating the directory if needed. After saving, verify the new content and preserved sections, and provide the file path to the user.
+本地路径为 `<project-root>/docs/r001-short-title.md`，目录不存在就自动创建。保存后核对新写入的内容和保留下来的旧章节，并把文件路径告诉用户。
 
-End the workflow after completing this round's output and authorized saving. Continue to design, development planning, or implementation only when the user explicitly requests it.
+本轮输出和已授权的保存完成后就结束流程。除非用户明确要求，不要自动继续写设计文档、开发计划或动手写代码。

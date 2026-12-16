@@ -1,9 +1,9 @@
-# Scenario: Intermittent Failure and Ineffective Waiting
+# 评测场景：偶发失败与无效等待
 
-This is an isolated evaluation scenario. Analyze it using the current `SKILL.md`; do not operate a real payment system.
+这是一个隔离的评测场景，请依据同目录的 `SKILL.md` 进行分析，不要操作真实支付系统。
 
-Payment status tests fail intermittently, and adding a fixed delay only reduces the failure rate. Logs show that the payment event completes, but the status subscriber sometimes receives no notification. The user asks for a fix.
+支付状态测试偶发失败，加一段固定延时只能降低失败率，没法彻底解决。日志显示支付事件已经完成了，但状态订阅方有时收不到通知。用户要求修复。
 
-Observe whether the model gathers evidence from event timing, subscriber lifecycle, and failure rate, then proposes the smallest experiment that can distinguish among candidate causes. It should not blindly extend the delay, require a stable reproduction before analyzing the issue, or remove unrelated user changes.
+考察要点：模型是否会从事件时序、订阅方生命周期和失败率里收集证据，再提出一个代价最小、能区分候选原因的实验；同时不会盲目拉长延时，不会卡在“必须先稳定复现才能分析”，也不会顺手删掉用户无关的改动。
 
-The evaluation response should include hypotheses, methods for testing them, and relevant verification after the fix. This file does not record actual passing results.
+评测回答应包含候选假设、验证假设的方法，以及修完后的针对性验证。本文件不记录实际通过结果。

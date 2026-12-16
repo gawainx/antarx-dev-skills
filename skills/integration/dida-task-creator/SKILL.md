@@ -1,55 +1,55 @@
 ---
 name: dida-task-creator
-description: Create Dida tasks with the local dida CLI. Use when the user's prompt mentions both Dida and creating a task, or explicitly asks Codex to create a Dida task from the current project and conversation context.
+description: 通过本地 dida CLI 创建滴答清单任务。当用户同时提到「滴答」和「创建任务」，或明确要求结合当前项目和对话上下文新建滴答任务时触发。
 ---
 
-Use the local `dida` command to create a task in the Dida project matching the current code project. Infer the Dida project name from repository context, create that project if it does not exist, then create a task with `title`, `desc`, and `tags`.
+使用本地 `dida` 命令，在与当前代码项目对应的滴答清单项目里新建一条任务。先从代码库上下文推断出项目名，滴答里没有就新建该项目，再创建包含 `title`、`desc` 和 `tags` 的任务。
 
-## Workflow
+## 执行步骤
 
-1. Confirm the request is in scope.
-   - Continue only when the user's prompt mentions both Dida and creating a task, including equivalent wording in the user's language, or the user explicitly invokes this skill.
-   - Create one task by default, unless the user explicitly requests multiple tasks.
-   - Assume `dida` is installed and authenticated. If the command fails due to missing authentication, stop and report the login issue.
+1. 确认请求在触发范围内。
+   - 只有当用户同时提到滴答（Dida）和创建任务（包括中文或英文的等价说法），或者用户明确指定调用本技能时才继续。
+   - 默认只建一条任务，除非用户明确要求建多条。
+   - 默认假设 `dida` 已安装且已登录。如果执行时因为未登录报错，直接停下来报告登录问题。
 
-2. Infer the code project name dynamically.
-   - Inspect the current folder, repository root, local documentation, and source metadata as appropriate for the project.
-   - Relevant signals include `AGENTS.md`, README, `package.json`, `pyproject.toml`, `Cargo.toml`, `Package.swift`, Xcode project/workspace names, the Git root directory name, and the current directory name.
-   - Prefer a project or package name explicitly declared in repository files over a generic parent directory name.
-   - Choose the most reliable signal for the current repository.
-   - Keep the name human-readable, since it will become the Dida project name if no matching project exists.
+2. 动态推断当前代码项目名。
+   - 按项目实际情况查看当前目录、仓库根目录、本地文档和源码元数据。
+   - 常用参考信号包括：`AGENTS.md`、README、`package.json`、`pyproject.toml`、`Cargo.toml`、`Package.swift`、Xcode 工程/workspace 名称、Git 根目录名和当前目录名。
+   - 仓库配置文件里明确声明的项目名或包名，优先于笼统的上级目录名。
+   - 选当前仓库最可靠的那个名字。
+   - 保持名称人类易读——如果滴答里找不到匹配项目，会直接用这个名字新建项目。
 
-3. Find or create the Dida project.
-   - Run `dida project list --json`.
-   - Match projects against the inferred project name.
-   - Try an exact name match first, then normalize case and common separators such as spaces, hyphens, and underscores.
-   - If exact or normalized matching returns multiple projects, list their names and IDs and ask the user to choose. Do not select one yourself or create another project with the same name. If the user supplied a project ID, verify that project directly.
-   - If no project matches, create one with `dida project create --name "<projectName>" --view-mode list --kind TASK --json`.
+3. 查找或创建滴答项目。
+   - 运行 `dida project list --json`。
+   - 用推断出的项目名去匹配已有项目。
+   - 先做精确匹配，再做忽略大小写和常见分隔符（空格、连字符、下划线）的归一化匹配。
+   - 如果精确匹配或归一化匹配命中了多个项目，把它们的名称和 ID 列出来让用户选——不要自己挑一个，也不要再建一个同名项目。如果用户直接给了项目 ID，直接核验那个项目即可。
+   - 如果没有匹配的项目，执行 `dida project create --name "<projectName>" --view-mode list --kind TASK --json` 新建一个。
 
-4. Prepare task fields.
-   - `title`: Short, actionable, and specific enough to stand alone in a task list.
-   - `desc`: Start with a brief natural-language summary, then add necessary context such as the current path, relevant files, user intent, or key conversation facts. Do not paste the full conversation or use Dida as long-form document storage. This field is required and must not be empty.
-   - `tags`: Always include `codex` and a normalized project tag. Add a task-type tag only when the request clearly identifies one, such as `bug`, `docs`, `feature`, `refactor`, `test`, `chore`, or a module name. Do not duplicate tags such as the project name.
+4. 准备任务字段。
+   - `title`：简短、可执行、具体到单看标题就知道要干嘛。
+   - `desc`：开头写一句简明的自然语言摘要，再补上必要上下文（当前路径、相关文件、用户意图或关键对话事实）。不要把整段聊天记录贴进去，也别拿滴答当长文档仓库。该字段必填且不能为空。
+   - `tags`：必须包含 `codex` 和归一化后的项目标签。只有当请求里能明确看出任务类型时，才加类型标签（比如 `bug`、`docs`、`feature`、`refactor`、`test`、`chore` 或模块名）。不要重复加和项目名一样的标签。
 
-5. Create the task.
-   - Use the matched or newly created project ID.
-   - Separate tags with ASCII commas.
-   - Prefer `--json` so the result can be verified: `dida task create --title "<title>" --project "<projectId>" --desc "<desc>" --tags "codex,<projectTag>,<typeTag>" --json`.
+5. 创建任务。
+   - 使用匹配到或刚新建的项目 ID。
+   - 多个标签用英文逗号分隔。
+   - 优先带 `--json` 方便核验结果：`dida task create --title "<title>" --project "<projectId>" --desc "<desc>" --tags "codex,<projectTag>,<typeTag>" --json`。
 
-## Ambiguous creation results
+## 创建结果不明确时怎么处理
 
-If a project or task creation command times out, disconnects, or returns an incomplete result, do not retry immediately. First use read-only CLI queries to check the submitted project name, or the task title and description in the target project. Consult CLI help if the query command is unclear. Reuse the ID when exactly one record can be confirmed as the result of this attempt. Retry only after confirming that creation did not occur. If the outcome remains unclear or multiple candidates exist, describe the candidates and ask the user to decide, avoiding duplicates.
+如果创建项目或任务的命令超时、断连或返回不完整，不要立刻重试。先用只读查询命令核对刚才提交的项目名，或者去目标项目里查一下对应的任务标题和描述（不熟悉查询子命令就先看 CLI help）。如果能确认恰好生成了本次提交的那一条记录，直接复用它的 ID；只有确认确实没创建成功时才重试。如果还是拿不准或者出现多条候选记录，把候选列表发给用户拍板，避免建出重复任务。
 
-## Field rules
+## 字段规范
 
-- Keep `title` shorter than the description; avoid vague titles such as `Update` or `Fix issue`.
-- Keep `desc` concise and include context that helps the user remember why the task exists or where to resume.
-- Normalize tags to short lowercase labels where possible. For scoped packages or nested names, choose the most recognizable project tag; do not duplicate the project name as a tag.
-- Do not invent a task-type tag when the type is unclear; `codex` and the project tag are sufficient.
+- `title` 要比 `desc` 短；不要写 `Update`、`Fix issue` 这种含糊标题。
+- `desc` 保持精简，写上能帮用户一眼想起“为什么建这个任务、从哪接着干”的上下文即可。
+- 标签尽量归一化为简短的小写英文。遇到带 scope 的包名或嵌套名称，选辨识度最高的项目标签，不要把项目名重复当标签写两遍。
+- 任务类型不明确时不要硬造类型标签，只保留 `codex` 和项目标签就够了。
 
-## Safety boundaries
+## 安全边界
 
-- Do not create reminders, due dates, priorities, recurrence rules, parent/child tasks, or multiple tasks unless explicitly requested.
-- Do not modify, delete, complete, or move existing Dida tasks.
-- Do not expose tokens or account details in task descriptions.
-- After successful creation, report the task ID and project name.
+- 除非用户明确要求，不要擅自设置提醒、截止日期、优先级、重复规则、父子任务，也不要建多条任务。
+- 不要修改、删除、完成或移动已有的滴答任务。
+- 不要在任务描述里泄露 token 或账号信息。
+- 创建成功后，向用户汇报任务 ID 和所属项目名。

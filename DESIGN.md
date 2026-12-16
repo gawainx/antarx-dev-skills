@@ -1,7 +1,7 @@
-# Design Guidelines
+# 设计指南
 
-## Design Style
+## 设计风格
 
-## Component Constraints
+## 组件约束
 
-Always consult and reuse `shadcn/ui` components first. Reimplement a component only when existing components cannot be composed to meet the need, and clearly explain why.
+优先查阅并复用 `shadcn/ui` 组件。只有在现有组件怎么组合都满足不了需求时，才自己重新实现，并且必须把原因说清楚。

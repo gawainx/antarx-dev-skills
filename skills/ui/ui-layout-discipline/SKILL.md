@@ -1,29 +1,29 @@
 ---
 name: ui-layout-discipline
-description: Proactively audit the affected layout chain when creating, adjusting, or fixing UI layout, including dimensions, spacing, alignment, wrapping, clipping, and scrolling. For other UI changes, trigger only when the user explicitly requests a layout audit.
+description: 新建、调整或修复 UI 布局（尺寸、间距、对齐、换行、裁剪、滚动）时主动审查受影响的布局链。其他 UI 改动只在用户明确要求布局审查时才触发。
 ---
 
-# UI Layout Audit
+# UI 布局审查
 
-## Trigger scope
+## 触发范围
 
-Run this workflow proactively for layout changes. Do not automatically audit changes limited to wording, colors, icons, business logic, or persistence when layout behavior is unchanged. When the user requests an audit, inspect the specified scope. Treat wording or similar changes as layout changes if they actually affect wrapping, dimensions, or overflow.
+只要涉及布局改动就主动走这套检查。如果只是改文案、颜色、图标、业务逻辑或持久化，且不影响布局行为，不要自动跑布局审查。用户主动要求审查时，按用户指定的范围查。如果改文案等操作实际上影响了换行、尺寸或溢出，也按布局改动处理。
 
-## Locate and modify
+## 定位与修改
 
-1. Trace from the nearest stable parent container to the affected element. Identify which layer owns available space, scrolling, row dimensions, alignment, visual surfaces, and text.
-2. Inspect padding, margin, inset, spacing, frame, Spacer, fixedSize, clipping, and default component insets along that chain to find the constraint causing the issue.
-3. Change the smallest constraint at the layer responsible for the relationship. Remove confirmed redundant constraints; do not remove existing layout simply because it is not yet understood.
-4. Check relevant scenarios such as target dimensions, long text, window resizing, and state changes. Follow user and project authorization requirements for UI verification tools.
+1. 从最近的稳定父容器一路往下查到受影响的元素，搞清楚到底是哪一层在管可用空间、滚动、行高列宽、对齐、视觉背景面和文本。
+2. 顺着这条布局链检查 `padding`、`margin`、`inset`、`spacing`、`frame`、`Spacer`、`fixedSize`、裁剪（clipping）以及系统控件自带的默认 inset，找到真正引发问题的那条约束。
+3. 在负责该布局关系的那一层做最小改动。确认多余的约束直接删掉；但不要因为“还没看懂这行干嘛的”就随手删掉原有布局代码。
+4. 检查关键场景：目标尺寸、长文本、窗口缩放和状态切换。使用 UI 验证工具时遵守用户和项目的授权要求。
 
-## Evaluate constraints
+## 约束判断要点
 
-- Distinguish page spacing, element spacing, and surface insets. Avoid adding padding twice for the same visual relationship; combine layers when they express different distances.
-- Explain the layout responsibility of any new wrapper. Do not hide misalignment behind purposeless nesting.
-- Derive fixed dimensions from design requirements, platform conventions, existing tokens, or explicit responsive calculations. Do not hide constraint problems with trial-and-error numbers.
-- Before using measurement tools, inspect the space offered by the parent and the default behavior of system controls. When measurement is necessary, explain what the calculation depends on.
-- In SwiftUI, check modifier order: establish content width before a background that follows the content, and distinguish row fill space from surface content dimensions. For web layouts, inspect the corresponding box model and flex/grid constraints; do not apply SwiftUI modifier rules.
+- 分清页面外边距、元素间距和容器内边距。不要为了同一个视觉间距在两层重复加 padding；如果是表达不同层级的距离，再分开加。
+- 每新套一层容器，都要说得清它的布局职责，别用毫无意义的嵌套把对齐问题盖过去。
+- 固定尺寸必须有来头：设计要求、平台规范、现有 design token，或者明确的响应式计算，不要靠猜数字反复试凑来掩盖约束问题。
+- 在动用测量工具之前，先看清父容器给了多少空间、系统控件默认怎么布局。确实需要测量时，说明计算依赖了什么。
+- 在 SwiftUI 里留意 modifier 顺序：背景如果要贴合内容，先定内容宽度再加背景；同时分清整行占满的空间和内容表面本身的尺寸。写 Web 布局时按盒模型和 Flex/Grid 规则查，不要生搬 SwiftUI 的 modifier 规则。
 
-## Report and finish
+## 汇报与收尾
 
-Report the actual layout cause, edit locations, and completed validation. Include only conclusions relevant to this issue; do not always return the entire audit checklist. Stop when existing validation covers the changes, without expanding the audit for formality.
+如实汇报真正的布局原因、改动位置和实际做过的验证。只说和本次问题直接相关的结论，别每次都把整张审查清单贴出来。现有验证已经覆盖改动就收工，不要为了走形式硬扩审查范围。

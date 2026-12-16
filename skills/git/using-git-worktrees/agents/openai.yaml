@@ -1,4 +1,4 @@
 interface:
-  display_name: "Using Git Worktrees"
-  short_description: "Create isolated worktrees when the task needs them"
-  default_prompt: "Use $using-git-worktrees to create an isolated workspace based on task needs and existing authorization, then perform relevant preparation and validation."
+  display_name: "使用 Git Worktree"
+  short_description: "在任务需要隔离环境时创建并准备 Git worktree"
+  default_prompt: "请使用 $using-git-worktrees，根据任务需求和已有授权创建隔离的 worktree，并完成必要的准备与验证。"

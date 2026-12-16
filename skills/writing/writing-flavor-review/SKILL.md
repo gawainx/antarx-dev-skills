@@ -1,47 +1,47 @@
 ---
 name: writing-flavor-review
-description: Review awkward or AI-sounding prose for unsupported speculation, imagined rebuttals, self-justification, and redundancy, and suggest local edits. Use when the user requests this review, asks to remove AI-sounding wording, or requests a focused review of a model-written draft.
+description: 审查文章里生硬、像 AI 写的表达——包括没证据的猜测、虚空纠偏、自我表扬式写作提示和车轱辘废话，并给出局部修改建议。当用户要求做文风审查、去 AI 味，或专门审阅模型起草的文稿时触发。
 ---
 
-# Writing Flavor Review
+# 文风与 AI 味审查
 
-Inspect expression problems in an article, explain them using the original text, and suggest revisions.
+挑出文章里的表达毛病，结合原文讲清问题在哪，并给出精准的局部改法。
 
-## Review requirements
+## 审查标准
 
-Apply the same review standard to every article. Read the entire article and the user's requirements, then check each paragraph for the six issues below, covering titles, body text, tables, abstracts, and endings. For a series, also check repetition across articles. Evaluate the evidence, relevance, and expressive purpose of each paragraph in context, preserving useful information when editing.
+所有文章一视同仁，按同一套标准查。先通读全文和用户要求，再逐段排查下面六类问题，范围覆盖标题、正文、表格、摘要和结尾；如果是系列文章，还要检查篇与篇之间的重复。结合上下文判断每段话的证据、相关性和表达目的，修改时把真正有用的信息留住。
 
-1. **Unsupported speculation**: Introducing unsupported names, candidate implementations, or judgments, then withdrawing them with "cannot confirm." Remove irrelevant speculation; verify material that affects the central conclusion before handling it. Check whether abstracts and tables change the certainty of conclusions in the body.
-2. **Invented corrections of the reader**: Assuming the reader holds a mistaken view, then correcting it with phrases such as "it is easy to misunderstand" or "this should not be understood as." State facts, conditions, and causality directly. Criticism or correction must have a real, specific target and context.
-3. **Invented inferior alternatives**: Making up "crude" or "arbitrary" approaches to make the current one look better. Remove this framing. Comparisons must identify specific alternatives, actual differences, and their effects on results.
-4. **Editorial reminders and self-justification in the body**: Describing how the author should write, using phrases such as "we need to be precise here" or "to remain rigorous." Present verified facts and analysis directly. Apply the same check to redundant reminders and self-justification when the article discusses the writing process itself.
-5. **Irrelevant or vague reservations**: Appending general possibilities unrelated to the current question, or stacking qualifiers until clear behavior becomes vague. Give calculations when possible and explain triggering conditions for behavior. Limitations must directly relate to the current conclusion.
-6. **Empty language and repetition**: Repeatedly declaring importance, rigor, or lessons worth learning; prescribing how readers should feel; using headings with no concrete content; or repeating setup, previews, or summaries. Remove repetition and replace empty judgments with concrete explanations.
+1. **没证据的猜测**：先抛出没依据的名字、候选实现或判断，紧接着又用“无法确认”撤回。和主线无关的猜测直接删；影响核心结论的先查证再落笔。顺手核对摘要和表格有没有把正文的确定性给改歪了。
+2. **虚空纠偏**：先假设读者肯定会误解，再居高临下地纠正，比如“这很容易被误解为……”“不应将其理解为……”。直接把事实、条件和因果讲清楚就行。要批评或纠正某种观点，必须有真实、具体的对象和上下文。
+3. **立稻草人做对比**：编一个“粗暴的”“拍脑袋的”替代方案来衬托当前做法有多高明。把这种话术删掉。真要做对比，必须写清具体的备选方案、实际差异，以及对结果的影响。
+4. **在正文里写给自己的写作提示或自证严谨**：比如“这里我们需要精确说明”“为了保持严谨”。别讲你打算怎么写，直接把核实过的事实和分析摆出来。哪怕文章本身就是在聊写作方法，也一样不许堆多余的自我提醒和自证严谨。
+5. **无关的免责或含糊其辞**：在结论后面硬挂一堆和当前问题无关的泛泛可能性，或者层层叠限定词，把本来清楚的行为说得模棱两可。能算出来的直接给算式，能写清触发条件的直接写清条件。局限性必须和当前结论直接相关。
+6. **空话套话和车轱辘重复**：反复强调“这很重要”“非常严谨”“最值得借鉴”，教读者该有什么感受，写没有实质内容的空标题，或者反复铺垫、剧透和总结。删掉重复，把空洞的价值判断换成具体解释。
 
-## Hard boundaries
+## 硬边界
 
-- Do not infer an article type before review and use it to omit checks or relax standards.
-- Do not treat examples or phrases as a keyword blacklist, or replace review with mechanical regex checks.
-- Do not merely delete qualifiers and turn speculation into fact.
-- Do not rewrite unrelated content or add new arguments without authorization.
-- Do not flag issues to meet a quota.
-- Do not substantially rewrite the original or deliberately cut and compress passages that have no prose issues.
+- 不要先给文章贴类型标签，再拿类型当借口漏查或放宽标准。
+- 不要把示例句子当关键词黑名单，也不要拿机械的正则匹配代替通读审查。
+- 绝不要只删限定词，把原本的猜测直接洗白成事实。
+- 没经授权不要改无关内容，也不要自己往里加新论点。
+- 不要为了凑条数硬挑毛病。
+- 表达没问题的段落不要大改，也不要刻意为了显简短去删减、压缩正常内容。
 
-## Counterexamples
+## 反例参考
 
-These counterexamples come from actual article revisions. They are illustrative, not exhaustive. Do not build regex checks from them; review the article's content in context.
+下面这些反例来自真实的改稿记录，仅作示例，不是穷举清单。别照着写正则，务必结合上下文看内容本身。
 
-| Original excerpt | Problem | Revision approach |
+| 原文摘录 | 问题所在 | 改法思路 |
 | --- | --- | --- |
-| "Neither KaTeX nor MathJax can be stated as the confirmed implementation." | Introduces unsupported technical names, then withdraws them with a negative statement. | Remove candidate names and self-justification; retain known architectural facts. |
-| "Seeing source code does not mean the entire version lacks math rendering." | Invents a reader judgment and then corrects it. | State the conditions under which formulas fall back to source code. |
-| "Without first crudely splitting the formula as a string." | Invents and disparages an alternative to elevate the current implementation. | Explain how the inner expression and outer structure cooperate. |
-| "The version boundary for math support needs to be stated precisely." | Puts an editorial reminder to the author in the body. | State the verified version changes directly. |
-| "Therefore, the remaining whitespace is not necessarily symmetrical." | In this example, the fraction is 7 columns wide and the denominator is 1 column wide, so padding can be calculated directly; the sentence instead introduces possibilities for other inputs. | State that the fraction's internal left padding is (7-1)/2=3 cells, plus two columns for the expression on the left, totaling five cells. |
-| "The most valuable lesson from this design." | The heading makes a value judgment without identifying the content. | Name the heading after the actual design mechanism discussed. |
+| “既不能说底层实现一定是 KaTeX，也不能确定是 MathJax。” | 先引入没依据的技术名称，再自己用否定句撤回。 | 删掉候选名称和自证话术，只保留已确认的架构事实。 |
+| “看到源码并不意味着整个版本都不支持数学公式渲染。” | 凭空假设读者会误判，再出来纠偏。 | 直接写清公式在什么条件下会退回显示源码。 |
+| “而不是先粗暴地把公式当字符串切开。” | 编造一个低劣方案来抬高当前实现。 | 直接讲内层表达式和外层结构是怎么配合的。 |
+| “关于数学支持的版本边界，这里需要表述得非常精确。” | 把写给作者自己的编辑提醒写进了正文。 | 直接把核实过的版本变化写出来。 |
+| “因此剩余空白未必是对称的。” | 这个例子里分数宽 7 列、分母宽 1 列，留白本来可以直接算出来，这句话却扯到了其他输入的可能性。 | 直接写：分数内部左侧留白是 `(7-1)/2 = 3` 格，加上左侧表达式占 2 列，一共 5 格。 |
+| “这个设计最值得借鉴的地方。” | 标题只做了价值判断，没说清具体讲什么。 | 直接用这段讨论的实际设计机制做标题。 |
 
-## Editing and delivery
+## 修改与交付
 
-1. When the user requests review only, list "location and original sentence -> specific issue -> suggested revision." When editing is requested or write-back is already authorized, make the edits and reread the result. Ask for the article only if it is missing.
-2. Use local edits that satisfy the request, preserving the article's main thread, valid facts, necessary details, derivations, examples, citations, and authorial style. Adjust paragraphs according to content relationships.
-3. Distinguish required corrections from optional concision suggestions. Ground every judgment in the original text; if there are no clear issues, say so briefly.
+1. 用户只要审查时，按「位置与原句 -> 具体问题 -> 修改建议」逐条列出。用户要求直接修改或已授权写回时，改完后再通读核对一遍。只有在没给文章时才找用户要原文。
+2. 用局部修改满足需求，保住文章主线、有效事实、必要细节、推导过程、示例、引用和作者原本的风格；按内容逻辑顺手调整段落衔接即可。
+3. 把「必须修的毛病」和「可选的精简建议」分开标。每条判断都必须落在原文上；如果全文没明显毛病，简短直说就行。

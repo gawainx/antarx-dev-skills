@@ -1,4 +1,4 @@
 interface:
-  display_name: "UI Layout Discipline"
-  short_description: "Audit affected layout chains for UI layout changes"
-  default_prompt: "Use $ui-layout-discipline to audit the affected chain for this layout change, identify constraints, and validate the result."
+  display_name: "UI 布局审查"
+  short_description: "在 UI 布局改动时顺着布局链定位约束问题并验证效果"
+  default_prompt: "请使用 $ui-layout-discipline，审查这次 UI 布局改动受影响的布局链，找出根因约束并验证修改结果。"

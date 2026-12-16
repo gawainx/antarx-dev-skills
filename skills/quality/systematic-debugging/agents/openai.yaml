@@ -1,4 +1,4 @@
 interface:
-  display_name: "Systematic Debugging"
-  short_description: "Find causes from evidence and verify fixes in proportion to problem complexity"
-  default_prompt: "Use $systematic-debugging to investigate the cause from available evidence, scale the investigation to the problem, and complete relevant fixes and verification."
+  display_name: "系统化排障"
+  short_description: "基于证据定位根因，按问题复杂度开展排查与验证"
+  default_prompt: "请使用 $systematic-debugging，基于现有证据定位问题根因，按问题复杂度合理排查，并完成修复和验证。"

@@ -1,74 +1,74 @@
-# Root Cause Tracing
+# 根因回溯（Root Cause Tracing）
 
-## Overview
+## 概览
 
-Bugs often manifest deep in the call stack (git init in wrong directory, file created in wrong location, database opened with wrong path). Your instinct is to fix where the error appears, but that's treating a symptom.
+很多 bug 的报错点藏在调用栈很深的地方（比如在错误目录里跑了 `git init`、文件写错了位置、数据库打开了错的路径）。人的直觉往往是在报错的地方直接打补丁，但那只是治标不治本。
 
-**Core principle:** Trace backward through the call chain until you find the original trigger, then fix at the source.
+**核心原则：** 沿着调用链一路往回追，直到找到最初的源头，然后在源头修复。
 
-## When to Use
+## 什么时候用
 
 ```dot
 digraph when_to_use {
-    "Bug appears deep in stack?" [shape=diamond];
-    "Can trace backwards?" [shape=diamond];
-    "Fix at symptom point" [shape=box];
-    "Trace to original trigger" [shape=box];
-    "BETTER: Also add defense-in-depth" [shape=box];
+    "报错出现在调用栈深处？" [shape=diamond];
+    "能往回追踪调用链？" [shape=diamond];
+    "在症状点修复" [shape=box];
+    "一路追到最初触发点" [shape=box];
+    "更好：顺手补上纵深防御校验" [shape=box];
 
-    "Bug appears deep in stack?" -> "Can trace backwards?" [label="yes"];
-    "Can trace backwards?" -> "Trace to original trigger" [label="yes"];
-    "Can trace backwards?" -> "Fix at symptom point" [label="no - dead end"];
-    "Trace to original trigger" -> "BETTER: Also add defense-in-depth";
+    "报错出现在调用栈深处？" -> "能往回追踪调用链？" [label="是"];
+    "能往回追踪调用链？" -> "一路追到最初触发点" [label="是"];
+    "能往回追踪调用链？" -> "在症状点修复" [label="否（断链）"];
+    "一路追到最初触发点" -> "更好：顺手补上纵深防御校验";
 }
 ```
 
-**Use when:**
-- Error happens deep in execution (not at entry point)
-- Stack trace shows long call chain
-- Unclear where invalid data originated
-- Need to find which test/code triggers the problem
+**适用场景：**
+- 报错发生在执行链路深处，而不是入口。
+- 调用栈很长。
+- 不清楚非法数据最初是从哪传进来的。
+- 需要定位到底是哪个测试或哪段代码触发了污染。
 
-## The Tracing Process
+## 回溯步骤
 
-### 1. Observe the Symptom
+### 1. 观察症状
 ```
 Error: git init failed in /Users/jesse/project/packages/core
 ```
 
-### 2. Find Immediate Cause
-**What code directly causes this?**
+### 2. 找到直接触发点
+**哪行代码直接导致了这个报错？**
 ```typescript
 await execFileAsync('git', ['init'], { cwd: projectDir });
 ```
 
-### 3. Ask: What Called This?
+### 3. 追问：是谁调了它？
 ```typescript
 WorktreeManager.createSessionWorktree(projectDir, sessionId)
-  → called by Session.initializeWorkspace()
-  → called by Session.create()
-  → called by test at Project.create()
+  → 由 Session.initializeWorkspace() 调用
+  → 由 Session.create() 调用
+  → 由测试里的 Project.create() 调用
 ```
 
-### 4. Keep Tracing Up
-**What value was passed?**
-- `projectDir = ''` (empty string!)
-- Empty string as `cwd` resolves to `process.cwd()`
-- That's the source code directory!
+### 4. 继续往上查传参
+**传进来的是什么值？**
+- `projectDir = ''`（空字符串！）
+- 空字符串作为 `cwd` 会回退成 `process.cwd()`
+- 而 `process.cwd()` 正好是源码目录！
 
-### 5. Find Original Trigger
-**Where did empty string come from?**
+### 5. 找到最初源头
+**空字符串是怎么来的？**
 ```typescript
-const context = setupCoreTest(); // Returns { tempDir: '' }
-Project.create('name', context.tempDir); // Accessed before beforeEach!
+const context = setupCoreTest(); // 返回 { tempDir: '' }
+Project.create('name', context.tempDir); // 在 beforeEach 之前就读了它！
 ```
 
-## Adding Stack Traces
+## 埋点抓调用栈
 
-When you can't trace manually, add instrumentation:
+肉眼追不动时，在危险操作之前打调用栈：
 
 ```typescript
-// Before the problematic operation
+// 在出问题的操作之前埋点
 async function gitInit(directory: string) {
   const stack = new Error().stack;
   console.error('DEBUG git init:', {
@@ -82,88 +82,86 @@ async function gitInit(directory: string) {
 }
 ```
 
-**Critical:** Use `console.error()` in tests (not logger - may not show)
+**注意：** 测试里用 `console.error()`，别用 logger（测试环境里 logger 经常被静默吞掉）。
 
-**Run and capture:**
+**运行并过滤输出：**
 ```bash
 npm test 2>&1 | grep 'DEBUG git init'
 ```
 
-**Analyze stack traces:**
-- Look for test file names
-- Find the line number triggering the call
-- Identify the pattern (same test? same parameter?)
+**看调用栈重点看什么：**
+- 找测试文件名
+- 找触发调用的具体行号
+- 找规律（是不是同一个测试？是不是同一个参数？）
 
-## Finding Which Test Causes Pollution
+## 定位哪个测试造成了状态污染
 
-If something appears during tests but you don't know which test:
-
-Use the bisection script `find-polluter.sh` in this directory:
+如果跑测试时冒出了不该出现的文件或状态，但不知道是哪个测试干的，可以用同目录下的二分排查脚本 `find-polluter.sh`：
 
 ```bash
 ./find-polluter.sh '.git' 'src/**/*.test.ts'
 ```
 
-Runs tests one-by-one, stops at first polluter. See script for usage.
+它会逐个跑测试，抓到第一个产生污染的测试就停。具体用法见脚本注释。
 
-## Real Example: Empty projectDir
+## 真实案例：空 `projectDir`
 
-**Symptom:** `.git` created in `packages/core/` (source code)
+**症状：** 源码目录 `packages/core/` 里莫名多出了一个 `.git`。
 
-**Trace chain:**
-1. `git init` runs in `process.cwd()` ← empty cwd parameter
-2. WorktreeManager called with empty projectDir
-3. Session.create() passed empty string
-4. Test accessed `context.tempDir` before beforeEach
-5. setupCoreTest() returns `{ tempDir: '' }` initially
+**回溯链路：**
+1. `git init` 在 `process.cwd()` 里执行 ← 因为 `cwd` 是空字符串
+2. `WorktreeManager` 收到了空的 `projectDir`
+3. `Session.create()` 传了空字符串
+4. 测试在 `beforeEach` 执行前就读取了 `context.tempDir`
+5. `setupCoreTest()` 初始返回 `{ tempDir: '' }`
 
-**Root cause:** Top-level variable initialization accessing empty value
+**根因：** 顶层变量初始化时过早读取了还没赋值的空字段。
 
-**Fix:** Made tempDir a getter that throws if accessed before beforeEach
+**修复：** 把 `tempDir` 改成 getter，如果在 `beforeEach` 之前访问直接抛错。
 
-**Also added defense-in-depth:**
-- Layer 1: Project.create() validates directory
-- Layer 2: WorkspaceManager validates not empty
-- Layer 3: NODE_ENV guard refuses git init outside tmpdir
-- Layer 4: Stack trace logging before git init
+**同时补上纵深防御：**
+- 第 1 层：`Project.create()` 校验目录合法性
+- 第 2 层：`WorkspaceManager` 校验非空
+- 第 3 层：`NODE_ENV` 守卫禁止在 `tmpdir` 外执行 `git init`
+- 第 4 层：`git init` 前打印调用栈日志
 
-## Key Principle
+## 核心原则
 
 ```dot
 digraph principle {
-    "Found immediate cause" [shape=ellipse];
-    "Can trace one level up?" [shape=diamond];
-    "Trace backwards" [shape=box];
-    "Is this the source?" [shape=diamond];
-    "Fix at source" [shape=box];
-    "Add validation at each layer" [shape=box];
-    "Bug impossible" [shape=doublecircle];
-    "NEVER fix just the symptom" [shape=octagon, style=filled, fillcolor=red, fontcolor=white];
+    "找到直接原因" [shape=ellipse];
+    "还能往上追一层？" [shape=diamond];
+    "继续往回追" [shape=box];
+    "到源头了吗？" [shape=diamond];
+    "在源头修复" [shape=box];
+    "在每一层补上校验" [shape=box];
+    "bug 无法再发生" [shape=doublecircle];
+    "绝不只在症状点打补丁" [shape=octagon, style=filled, fillcolor=red, fontcolor=white];
 
-    "Found immediate cause" -> "Can trace one level up?";
-    "Can trace one level up?" -> "Trace backwards" [label="yes"];
-    "Can trace one level up?" -> "NEVER fix just the symptom" [label="no"];
-    "Trace backwards" -> "Is this the source?";
-    "Is this the source?" -> "Trace backwards" [label="no - keeps going"];
-    "Is this the source?" -> "Fix at source" [label="yes"];
-    "Fix at source" -> "Add validation at each layer";
-    "Add validation at each layer" -> "Bug impossible";
+    "找到直接原因" -> "还能往上追一层？";
+    "还能往上追一层？" -> "继续往回追" [label="是"];
+    "还能往上追一层？" -> "绝不只在症状点打补丁" [label="否"];
+    "继续往回追" -> "到源头了吗？";
+    "到源头了吗？" -> "继续往回追" [label="否，继续追"];
+    "到源头了吗？" -> "在源头修复" [label="是"];
+    "在源头修复" -> "在每一层补上校验";
+    "在每一层补上校验" -> "bug 无法再发生";
 }
 ```
 
-**NEVER fix just where the error appears.** Trace back to find the original trigger.
+**绝不要只在报错的地方随手打补丁**，一定要往回追到最初的触发源头。
 
-## Stack Trace Tips
+## 抓调用栈的实用技巧
 
-**In tests:** Use `console.error()` not logger - logger may be suppressed
-**Before operation:** Log before the dangerous operation, not after it fails
-**Include context:** Directory, cwd, environment variables, timestamps
-**Capture stack:** `new Error().stack` shows complete call chain
+- **测试里用 `console.error()`**：别用 logger，容易被吞掉。
+- **在操作执行前打日志**：别等报错后再打，那时现场可能已经变了。
+- **带上关键上下文**：目录、cwd、环境变量、时间戳。
+- **用 `new Error().stack` 抓完整调用链**。
 
-## Real-World Impact
+## 真实收益
 
-From debugging session (2025-10-03):
-- Found root cause through 5-level trace
-- Fixed at source (getter validation)
-- Added 4 layers of defense
-- 1847 tests passed, zero pollution
+来自一次实际排障（2025-10-03）：
+- 顺着调用链回溯 5 层找到根因
+- 在源头修复（getter 校验）
+- 补齐 4 层防线
+- 1847 个测试全部通过，零污染

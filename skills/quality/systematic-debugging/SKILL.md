@@ -1,28 +1,28 @@
 ---
 name: systematic-debugging
-description: Use when the user asks to investigate a bug, test failure, build error, or unexpected behavior. Find the cause from evidence and verify the fix, scaling the investigation to the problem's complexity.
+description: 当用户要求排查 bug、测试失败、构建报错或异常行为时使用。基于证据定位根因并验证修复，按问题复杂度决定排查深度。
 ---
 
-# Systematic Debugging
+# 系统化排障
 
-## 1. Establish the Facts
+## 1. 先查清事实
 
-Read the error, relevant code, and existing logs. Distinguish expected behavior from actual behavior, identify the affected path, and review relevant recent changes. If the issue is reproducible, record the smallest trigger. For intermittent or environment-dependent failures, use logs, event timing, failure rates, and environmental differences as evidence; do not require a stable reproduction before continuing the investigation.
+先读报错信息、相关代码和现有日志。分清「预期应该怎样」和「实际发生了什么」，定位受影响的执行路径，并顺手看一眼最近的相关改动。如果能复现，记下最小复现步骤。遇到偶发或强依赖环境的问题，用日志、事件时序、失败率和环境差异当证据继续查，不要因为“暂时没法稳定复现”就卡住不动。
 
-## 2. Test the Cause
+## 2. 验证根因
 
-Form falsifiable hypotheses about the cause and choose the smallest check or experiment that can distinguish among them. Change only the necessary variable in each experiment, update the hypothesis based on the result, and do not stack unverified patches.
+针对可能的原因提出可证伪的假设，挑一个代价最小、能区分这些假设的检查或实验来做。每次实验只动必要的变量，根据结果更新假设，绝不要把一堆没验证过的补丁往上硬叠。
 
-Add diagnostic logging only when the current evidence is insufficient. Compare with a reference implementation only when a relevant one exists, focusing on differences that could affect the failure. When the error and code already identify a simple issue, verify that cause directly without unrelated investigation.
+只有在现有证据不够时才加诊断日志；只有存在真正相关的参考实现时才做对比，并且只看会影响故障的差异点。如果报错和代码已经把一个简单问题指得清清楚楚，直接验证那个原因就行，别做无关的绕圈排查。
 
-## 3. Fix and Verify
+## 3. 修复并验证
 
-Fix the cause supported by evidence and preserve other existing changes. For behavior that can be asserted automatically, prefer a minimal regression test and confirm it fails before the fix and passes afterward. When automatic reproduction is not possible, verify with relevant logs, integration checks, or repeatable operations, and state what those checks cover.
+只修有证据支撑的根因，保留工作区里已有的其他改动。对于能自动化断言的行为，优先补一个最小回归测试，确认修之前会挂、修之后能过。没法自动化复现的，就用相关日志、集成检查或可重复的手工步骤来验证，并说明这些检查覆盖了什么。
 
-Run checks for the affected area. Expand verification when new changes, failures, or unresolved risks warrant it; do not rerun checks that already passed when the code has not changed.
+跑受影响区域的检查。只有引入了新改动、出现新失败或还有未解风险时，才扩大验证范围；代码没变的话，不要反复重跑已经通过的检查。
 
-When a production incident requires service recovery first, take an evidence-supported, reversible mitigation within the authorized scope. Report the recovery and any unresolved root cause separately; do not present a temporary mitigation as a permanent fix.
+遇到线上故障必须先止血恢复服务时，在授权范围内采用有证据支撑、可回滚的缓解措施。但汇报时要把「服务已恢复」和「根因尚未彻底解决」分开说，绝不要把临时止血当成永久修复。
 
-## 4. Report the Results
+## 4. 汇报结果
 
-Describe the cause, supporting evidence, changes made, and actual verification results. If the cause remains uncertain, list what has been ruled out and the next check that could narrow the search. Do not declare a fix based only on things looking normal.
+说清楚原因是什么、证据有哪些、改了什么、实际跑了哪些验证及结果。如果根因还没完全敲定，列出已经排除了什么，以及下一步能进一步缩小范围的检查。绝不要因为“看起来正常了”就宣布修好了。

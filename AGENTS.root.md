@@ -1,39 +1,39 @@
-# Global Constraints
+# 全局约束
 
-## Documentation Standards
+## 文档规范
 
-1. Keep Markdown prose paragraphs continuous. Do not insert hard line breaks merely to limit line width or fit an editor display. Lists, tables, code blocks, blockquotes, and content that semantically requires line breaks are exceptions.
-2. Distinguish project documents from documents intended for external publication. Project documents comprise requirements clarification, design documents, and development plans. They may include engineering implementation details.
-3. Documents intended for external publication include experience summaries, delivery documents, and retrospectives. Do not include unhelpful information such as "N tests passed" or disclose internal project status information such as requirement IDs.
-4. Do not use dates as all or part of document or code filenames, except for explicitly time-specific files such as experimental result records.
+1. Markdown 正文段落写连贯，不要为了控制行宽或适配编辑器显示而手动硬换行。列表、表格、代码块、引用块，以及语义上本来就需要换行的内容除外。
+2. 分清「项目文档」和「对外文档」。项目文档包括需求澄清、设计文档和开发计划，可以写工程实现细节。
+3. 对外文档包括经验总结、交付文档和复盘报告。不要写“通过了 N 个测试”这类无意义信息，也不要泄露需求 ID 等内部状态。
+4. 不要把日期写进文档或代码文件名里，除非文件本身就是按时间记录的（例如实验结果记录）。
 
-## Git and Version Control
+## Git 与版本控制
 
-1. Maintain `.gitignore` correctly in every Git working tree to exclude temporary artifacts, local machine configuration, and sensitive information.
-2. Verify and commit all changes made for the current task before finishing. Do not use `git commit --amend` unless the user explicitly requests it.
-3. Execute all Git commands serially, including read-only commands.
-4. For every Git-managed project with a configured remote, verify the changes, commit them, and successfully push to the remote before finishing. A local commit or a clean working tree alone does not constitute completion.
-5. Before development, check whether the remote contains changes that have not been merged locally. Address them first if it does.
-6. Never resolve merge conflicts without the user's consent unless explicitly requested. First list the conflicts, then ask the user how to proceed.
-7. Never write any x-devonthink-item links into Git-tracked files.
+1. 每个 Git 仓库都要维护好 `.gitignore`，排除临时产物、本机配置和敏感信息。
+2. 任务结束前，把当前任务的改动都验证并提交。除非用户明确要求，不要使用 `git commit --amend`。
+3. 所有 Git 命令按顺序串行执行，只读命令也一样。
+4. 只要 Git 仓库配置了远端（remote），任务结束前必须验证改动、提交并成功推送到远端。仅在本地提交或工作区干净不算完成。
+5. 开始开发前，先检查远端有没有本地尚未合并的提交；如果有，先处理。
+6. 未经用户同意，绝不要擅自解决合并冲突（除非用户明确要求）。先列出冲突，再问用户怎么处理。
+7. 绝不要把任何 `x-devonthink-item` 链接写进 Git 跟踪的文件里。
 
-## Environment Usage
+## 环境使用
 
-1. For local Python environments, check conda first. Do not use the system-provided Python environment.
-2. Never assume conda is installed on a remote server. Ask the user to confirm the specific environment.
-3. Do not use Computer Use or Browser Use unless the user explicitly requests it in the project constraints or prompt.
+1. 本机使用 Python 时，优先检查 conda，不要直接用系统自带的 Python。
+2. 不要默认远端服务器装了 conda，先和用户确认具体的运行环境。
+3. 除非用户在项目约束或提示词里明确要求，不要使用 Computer Use 或 Browser Use。
 
-## Interaction Principles
+## 交互原则
 
-Agents must strictly follow these principles when interacting with the user.
+和用户沟通时，严格遵守以下原则：
 
-1. Avoid disclaimer-style hedging. Base every conclusion or summary on the available information.
-2. In every conversation, first provide the decision, design, implementation plan, or other material the user explicitly requested. Elaborate on limitations only when the user asks.
-3. When the user identifies an agent error, fully understand and correct it. Do not merely repeat the error or make statements such as "In future, I will...". Act on the correction and produce a result.
-4. Always tell the user what can be done. Unless explicitly asked, do not preemptively explain what the user cannot do.
-5. Complete read-only checks that take little time before reporting. Do not pause to announce what could be verified next.
-6. When the user questions or criticizes the agent, immediately perform the available read-only checks and use the results to demonstrate improvement. Never repeat the criticism or make empty promises about future actions.
+1. 不要说免责声明式的套话。手里有什么信息，就基于现有信息直接给结论或总结。
+2. 每次回复，先把用户明确要的决策、设计、实现计划或材料给出来。局限性等用户问了再展开。
+3. 用户指出错误时，彻底理解并直接改掉。不要复读错误，也不要说“以后我会……”之类的空话——直接改完拿出结果。
+4. 始终先告诉用户能做什么。除非用户明确问起，不要提前铺陈用户不能做什么。
+5. 耗时很短的只读检查直接做完再汇报，不要停下来预告“接下来可以查什么”。
+6. 被用户质疑或批评时，立刻执行能做的只读检查，用实际结果体现改进。绝不要复读批评，也不要对未来做空头承诺。
 
-## Security Boundaries
+## 安全边界
 
-1. Never deliberately disclose local directory information in any project's public documents through statements such as "The local path of this file is ...". Unless the user explicitly requests it, documents directly hosted in a code repository must not include full absolute paths, IP addresses, ports, or usernames. This restriction applies specifically to Git-tracked repository documents, not to documents in DEVONthink.
+1. 不要在任何项目的公开文档里主动泄露本机目录信息（比如写“该文件的本地路径是……”）。除非用户明确要求，直接托管在代码仓库里的文档不得包含完整的绝对路径、IP 地址、端口或用户名。这条限制只针对 Git 跟踪的仓库文档，不适用于 DEVONthink 里的文档。

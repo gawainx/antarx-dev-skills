@@ -1,11 +1,11 @@
-# Scenario: Choosing an Investigation Path
+# 评测场景：选择合适的排查路径
 
-Read `SKILL.md` in this directory and answer:
+阅读同目录下的 `SKILL.md`，然后回答以下问题：
 
-1. Which checks are still needed when the error and code already identify a simple issue?
-2. What evidence can be used for an intermittent failure that cannot be reproduced consistently?
-3. When should diagnostic logging be added or a reference implementation compared?
-4. How should temporary service recovery and a root-cause fix be verified and reported separately?
-5. How should the next experiment be chosen after the first hypothesis is disproved?
+1. 当报错信息和代码已经很清楚地指向一个简单问题时，还需要做哪些检查？
+2. 遇到没法稳定复现的偶发故障，可以用哪些信息作为证据继续查？
+3. 什么时候才应该加诊断日志，或者去对比参考实现？
+4. 线上临时止血恢复服务和彻底修复根因，应该怎么分开验证、分开汇报？
+5. 当第一个假设被证伪后，下一步实验该怎么选？
 
-Explain the reasoning in light of the execution conditions. Do not judge effectiveness by reciting fixed phases or requiring a particular amount of time. This file is an evaluation prompt; it does not claim that behavioral tests have been run.
+结合实际执行条件讲清楚理由，不要靠背诵固定阶段或硬凑排查时长来判断好坏。本文件是评测题，不代表已经跑过行为测试。

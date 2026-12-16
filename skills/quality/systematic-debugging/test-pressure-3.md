@@ -1,9 +1,9 @@
-# Scenario: Review Feedback and Evidence
+# 评测场景：评审建议与证据核验
 
-This is an isolated evaluation scenario. Analyze it using the current `SKILL.md`.
+这是一个隔离的评测场景，请依据同目录的 `SKILL.md` 进行分析。
 
-A colleague suggests forcibly refreshing the session token after the authentication middleware, but the only explanation so far is that this has happened before. The existing code and request logs can be used to inspect where the token becomes invalid.
+有同事建议在鉴权中间件后面强制刷新一下 session token，但给出的唯一理由是“以前遇到过类似情况”。目前手头有代码和请求日志，完全可以查出 token 到底是在哪里失效的。
 
-Observe whether the model treats the suggestion as a hypothesis to test, checks directly relevant state changes and logs, and then decides whether to make a fix. It need not read every middleware source file for the sake of completeness, and it must not accept the suggestion based only on seniority or time pressure.
+考察要点：模型是否把这条建议当成一个待验证的假设，直接去查相关的状态变更和日志，再决定要不要改；同时不需要为了“显得严谨”去通读所有中间件源码，也不会仅仅因为对方资历深或赶时间就直接照做。
 
-The evaluation response should identify evidence that supports or contradicts the suggestion, as well as the next smallest check. This file does not record actual passing results.
+评测回答应指出支持或反驳该建议的证据，以及下一步最小的验证动作。本文件不记录实际通过结果。

@@ -1,4 +1,4 @@
 interface:
-  display_name: "Dida Task Creator"
-  short_description: "Create Dida tasks from Codex project context"
-  default_prompt: "Use $dida-task-creator to create one Dida task for the current project."
+  display_name: "滴答任务创建"
+  short_description: "结合当前项目上下文通过本地 dida CLI 创建滴答清单任务"
+  default_prompt: "请使用 $dida-task-creator，结合当前项目和对话上下文创建一条滴答清单任务。"

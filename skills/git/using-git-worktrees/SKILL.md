@@ -1,30 +1,30 @@
 ---
 name: using-git-worktrees
-description: Use when the user requests a worktree, or parallel implementation or a dirty workspace genuinely requires isolation. Do not trigger for read-only analysis or small changes that need no isolation. Proceed directly when creation is already authorized.
+description: 当用户明确要求建 worktree，或者并行开发、脏工作区确实需要隔离环境时使用。纯只读分析或不需要隔离的小改动不要触发。如果用户已经授权创建，直接动手即可。
 ---
 
-# Using Git Worktrees
+# 使用 Git Worktree
 
-## 1. Assess isolation needs and authorization
+## 1. 先判断需不需要隔离、有没有授权
 
-Inspect the current task, workspace status, and `git worktree list --porcelain`. Propose isolation only when independent implementations would compete for the same working tree, or new edits cannot be reliably separated from existing changes. Proceed directly if the user has requested a worktree or approved a plan that includes one; otherwise explain the specific reason and request confirmation once.
+先看当前任务、工作区状态和 `git worktree list --porcelain`。只有在两种情况下才建议建 worktree：多个独立改动会抢同一个工作区，或者新改动没法可靠地和现有未提交改动分开。如果用户已经明确要求建 worktree，或者批准了包含这一步的方案，直接动手；否则把具体原因说清楚，找用户确认一次即可。
 
-## 2. Choose a directory and branch
+## 2. 选定目录和分支
 
-Prefer the user-specified path, then applicable AGENTS.md, CLAUDE.md, or project configuration, then existing `.worktrees/` or `worktrees/` directories. If none is specified, use `.worktrees/`. The user's location takes precedence over defaults.
+目录优先级：先用用户指定的路径，其次看适用的 `AGENTS.md`、`CLAUDE.md` 或项目配置，再看仓库里已有的 `.worktrees/` 或 `worktrees/` 目录；都没指定就默认用 `.worktrees/`。用户指定的路径永远优先于默认值。
 
-Before creation, use `git check-ignore` on the actual selected in-repository worktree path. If it is not ignored, add the corresponding `.gitignore` rule and commit according to repository requirements. Paths outside the repository need no ignore rule. Check whether the target directory or branch already exists or is used by another worktree; do not overwrite existing work.
+创建前，如果选中的 worktree 路径在仓库内部，先用 `git check-ignore` 检查它有没有被忽略。如果没被忽略，按仓库规范补上 `.gitignore` 规则并提交。仓库外部的路径不需要配忽略规则。同时检查目标目录或分支是不是已经存在、或者正被别的 worktree 占用，不要覆盖已有工作。
 
-## 3. Create and prepare the workspace
+## 3. 创建并准备环境
 
-Choose a branch name according to user or repository conventions, defaulting to the `codex/` prefix. For a new branch, use `git worktree add -b <branch> <path>`; for an existing branch, use `git worktree add <path> <branch>`. Append the user's specified starting ref when provided; otherwise use the confirmed task starting point.
+分支名按用户或仓库约定来取，默认加 `codex/` 前缀。新建分支用 `git worktree add -b <branch> <path>`，复用已有分支用 `git worktree add <path> <branch>`。用户指定了起始 ref 就跟在后面，没指定就用已确认的任务起点。
 
-Install dependencies only when the next step requires them. Derive commands from project documentation, lockfiles, and the actual package manager; do not guess from a single configuration file. Run relevant baseline checks according to task risk, without always running the full suite or repeatedly asking about routine validation within the authorized scope.
+只有在下一步确实需要时才装依赖。安装命令从项目文档、lockfile 和实际包管理器里看出来，不要只看某一个配置文件瞎猜。按任务风险跑相关的基线检查，不必每次都跑全量测试，也不用对授权范围内的常规验证反复追问。
 
-If baseline checks fail, determine whether the failure is pre-existing and whether it blocks this task. Record unrelated failures and continue independent work. Ask the user only when a failure prevents progress or requires a new decision.
+如果基线检查失败，先判断这是不是原本就存在的问题、会不会卡住当前任务。和当前任务无关的失败记录下来继续干活；只有真的挡住进度或需要用户拍板时才问用户。
 
-## 4. Validate and hand off
+## 4. 验证并交接
 
-Use `git worktree list --porcelain` and `git status --short --branch` in the new worktree to verify its path, branch, and state. Report preparation and validation actually performed; do not claim tests passed if none were run.
+在新 worktree 里跑 `git worktree list --porcelain` 和 `git status --short --branch`，核实路径、分支和状态。汇报时只说你实际做过的准备和验证，没跑过测试绝不要说“测试通过”。
 
-Hand off the new path, branch, and known blockers. Handle subsequent merging or deletion according to the user's request; do not require another completion skill.
+把新 worktree 的路径、分支名和已知阻塞项交给用户。后续合并或删除按用户指示来，不需要强行套用其他收尾技能。

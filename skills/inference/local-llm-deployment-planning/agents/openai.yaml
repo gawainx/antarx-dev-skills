@@ -1,4 +1,4 @@
 interface:
-  display_name: "Local LLM Deployment Planning"
-  short_description: "Compare local LLM deployment and offloading recipes"
-  default_prompt: "Use $local-llm-deployment-planning to research and compare local LLM deployment recipes for my hardware and single-user concurrent workload, including RAM and SSD offloading."
+  display_name: "本地 LLM 部署规划"
+  short_description: "对比本地 LLM 推理部署方案、模型质量、性能及内存/SSD 卸载策略"
+  default_prompt: "请使用 $local-llm-deployment-planning，结合我的硬件配置和单用户并发负载，调研并对比本地 LLM 部署方案（包括 RAM 和 SSD 卸载策略）。"

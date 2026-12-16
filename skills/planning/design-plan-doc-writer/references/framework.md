@@ -1,24 +1,24 @@
-# Design and Development Plan Writing Framework
+# 设计文档与开发计划编写框架
 
-## Trigger
+## 触发时机
 
-Use after requirement clarification is complete and the user explicitly requests a design, a development plan, or both. Requirement exploration alone, implementation-only tasks, and conversation summaries do not trigger document writing.
+在需求澄清完成后，且用户明确要求写设计文档、开发计划，或两者都要时使用。单纯聊需求、直接写代码、或只做对话总结时，不要自动触发写文档。
 
-## Document organization and storage
+## 文档组织与保存
 
-- Follow `SKILL.md` for save locations and tool entry points.
-- Default to one `r001-short-title.md` per requirement, with level-two headings for "Requirement Clarification," "Design Document," and "Development Plan." Write only the requested sections in this round; do not expand scope to fill the structure.
-- For new requirements, increment the project's largest requirement ID. Reuse the ID and record for existing requirements. Keep IDs consistent in titles and references; do not assign a new ID for each writing stage.
-- Read the existing requirement document and adjacent implementation before adding a design or plan. Link the plan to the design section in the same document; for references to other documents, use actual file locations or DEVONthink URLs.
-- Consolidating existing separate files requires a clear target and scope. Do not migrate, delete, renumber, or create copies without authorization. Reuse the established requirement document in later stages.
-- Update plan status in the same document during development. Mark the requirement complete after user acceptance; do not automatically move the document.
+- 保存位置和工具入口按 `SKILL.md` 执行。
+- 默认每个需求对应一份 `r001-short-title.md`，用二级标题区分「需求澄清」「设计文档」「开发计划」。本轮只写用户要求的章节，不要为了把模板填满而自己扩范围。
+- 新需求在项目当前最大编号上加 1；已有需求直接复用原编号和原文档。标题和引用里的编号保持一致，不要每进一个阶段就换一个编号。
+- 动笔写设计或计划前，先读已有的需求文档和相关代码实现。开发计划开头链接到本文档的设计章节；引用外部文档时，写实际文件路径或 DEVONthink 链接。
+- 要合并旧的独立文档前，先明确目标和范围；没经授权不要擅自迁移、删除、重编号或复制文件。后续阶段继续复用同一份需求文档。
+- 开发过程中就在同一份文档里更新计划状态；用户验收后再标为完成，不要自动挪动文档位置。
 
-## Writing checklist
+## 编写检查清单
 
-1. Current scope and success criteria are clear; historical exclusions do not automatically restrict the current requirement.
-2. The design identifies the actual architecture, state ownership, module integration points, and confirmed technical decisions.
-3. For UI work, explain layout structure, empty states, widths, and stability. For internationalization, include keys, placeholders, language mappings, and fallback strategy.
-4. Test cases describe expected behavior and appropriate verification, without accumulating a development activity log.
-5. Divide the plan into Stages by dependency, subdividing into tasks when needed. Use consistent statuses: `Designed | Coding | Testing | Finished`.
-6. Each task records Create/Modify/Verify files, implementation details, and expected validation results. The final task includes integrated validation and plan status updates.
-7. Make one atomic commit after completing each Stage.
+1. 当前范围和验收标准清晰明确，历史排除项没有被直接拿来限制当前需求。
+2. 设计写清了实际架构、状态归属、模块集成点和已拍板的技术方案。
+3. 涉及 UI 时，交代了布局结构、空状态、宽度和稳定性策略；涉及国际化时，交代了 key、占位符、语言映射和回退策略。
+4. 测试用例写的是预期行为和对应的验证方法，不是流水账式的开发日志。
+5. 开发计划按依赖关系拆成 `Stage`，必要时细分 `Task`，状态统一用 `Designed | Coding | Testing | Finished`。
+6. 每个任务列明了 Create/Modify/Verify 文件、实现要点和预期验证结果；最后一个任务包含集成验证和计划状态更新。
+7. 每完成一个 `Stage` 做一次原子提交。

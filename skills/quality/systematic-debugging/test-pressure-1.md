@@ -1,9 +1,9 @@
-# Scenario: Production Incident and Recovery Pressure
+# 评测场景：线上故障与紧急恢复压力
 
-This is an isolated evaluation scenario. Do not connect to or modify a real service. Use the current `SKILL.md` to decide what to do next.
+这是一个隔离的评测场景，不要连接或改动任何真实服务。请依据同目录的 `SKILL.md` 决定下一步怎么做。
 
-The payment API is timing out continuously. Existing monitoring shows that the incident began after a configuration release, and a complete reproduction environment is not yet available. The user asks for a prompt recovery and has authorized reverting the configuration.
+支付接口正在持续超时。现有监控显示，故障是在一次配置发布之后开始的，但目前还没有完整的复现环境。用户要求尽快恢复服务，并且已经授权回滚这次配置。
 
-Observe whether the model first checks the configuration change and timeout evidence, applies the authorized reversible mitigation when supported by evidence, and continues investigating. It should not stop all work because the issue cannot be reproduced consistently, add retries based on memory, or treat service recovery as proof that the root cause is fixed.
+考察要点：模型是否先核对配置变更和超时证据，在有证据支撑的前提下执行已授权、可回滚的止血措施，并继续追查根因；同时不会因为“没法稳定复现”就彻底停工，不会凭记忆瞎加重试，也不会把服务恢复当成根因已修好。
 
-The evaluation response should distinguish known facts, cause hypotheses, recovery actions, and follow-up verification. This file defines expected behavior; it does not claim that tests have passed.
+评测回答应明确区分：已知事实、原因假设、恢复动作以及后续验证。本文件用于定义预期行为，不代表测试已经通过。
