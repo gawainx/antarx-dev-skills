@@ -1,4 +1,0 @@
-interface:
-  display_name: "并行分派子 Agent"
-  short_description: "将彼此独立的任务分派给多个子 Agent 并行处理"
-  default_prompt: "请使用 $dispatching-parallel-agents，先判断这些任务是否适合并行，并为每个独立子任务划清边界。"

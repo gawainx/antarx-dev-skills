@@ -1,4 +1,0 @@
-interface:
-  display_name: "需求澄清"
-  short_description: "结合代码库上下文澄清需求目标、范围和验收标准"
-  default_prompt: "请使用 $requirement-clarification，在开始设计或开发前，结合代码库把这项需求的目标、范围和验收标准澄清清楚。"

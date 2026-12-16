@@ -1,4 +1,0 @@
-interface:
-  display_name: "将 Worktree 合并回源分支"
-  short_description: "安全地对未被检出的目标分支执行 fast-forward 更新"
-  default_prompt: "请使用 $merge-worktree-to-source-branch，检查目标分支的占用情况和 fast-forward 条件，仅在目标分支未被检出时更新分支引用。"

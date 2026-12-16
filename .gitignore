@@ -5,3 +5,4 @@ __pycache__/
 .worktrees/
 .private-journal/
 .deprecated/
+dist/
