@@ -1,76 +1,72 @@
 # antarx-dev-skills
 
-面向需求澄清、设计规划、日常开发和问题排查的 Agent Skills 集合，适用于 Codex、Claude Code、Grok Build 等工具。使用 [skills CLI](https://github.com/vercel-labs/skills) 安装和管理。
+面向 **Antigravity（主力）**、**Cursor** 与 **Codex** 的个人工程 Harness 仓库。
 
-## 安装
+从 `v2.0.0` 起，不再把所有指令一股脑塞进 `skills/`，而是按真实职责拆成 **Rules / Commands / Skills** 三层单一事实源，再通过 `scripts/build-adapters.sh` 自动适配三端。
+
+## 架构总览
+
+| 层级 | 目录 | 定位 | 包含内容 |
+| --- | --- | --- | --- |
+| **全局 Rules** | `rules/global/` | 常驻生效的底线纪律 | [docs-and-security.md](rules/global/docs-and-security.md)、[git-discipline.md](rules/global/git-discipline.md)、[interaction.md](rules/global/interaction.md) |
+| **条件 Rules** | `rules/scoped/` | 按技术栈或场景按需生效 | [ui-layout.md](rules/scoped/ui-layout.md)、[shadcn-ui.md](rules/scoped/shadcn-ui.md)、[swiftui-settings.md](rules/scoped/swiftui-settings.md)、[debugging-basics.md](rules/scoped/debugging-basics.md) |
+| **Commands** | `commands/` | 由人显式触发的标准化工作流 | [clarify.md](commands/clarify.md)、[design-plan.md](commands/design-plan.md)、[flavor-review.md](commands/flavor-review.md)、[worktree.md](commands/worktree.md)、[merge-worktree.md](commands/merge-worktree.md) |
+| **Skills** | `skills/` | 带 CLI 协议、脚本或深度工具箱的能力包 | [dida-task-creator](skills/dida-task-creator/SKILL.md)、[local-llm-deployment-planning](skills/local-llm-deployment-planning/SKILL.md)、[systematic-debugging](skills/systematic-debugging/SKILL.md) |
+| **Templates** | `templates/` | 供命令按需读取的参考模板 | [framework.md](templates/design-plan/framework.md)、[r001-inspector-panel.md](templates/design-plan/r001-inspector-panel.md) |
+
+## 三端使用方式
+
+先在仓库根目录生成三端适配产物（输出到被 `.gitignore` 忽略的 `dist/`）：
 
 ```bash
-npx skills add gawainx/antarx-dev-skills
+./scripts/build-adapters.sh
 ```
 
-按提示选择要装的技能和目标 Agent。默认装在当前项目里，加上 `-g` 可以装到全局。比如给 Codex 全局安装：
+### 1. Antigravity（主力）
+
+- **全局 Rules**：将 `rules/global/*.md` 软链到 `~/.gemini/config/rules/`（不挤占 skills/MCP 配额）：
+  ```bash
+  ./scripts/sync_to_local.sh --dry-run --sync-antigravity-rules
+  ./scripts/sync_to_local.sh --sync-antigravity-rules
+  ```
+- **条件 Rules**：按项目技术栈把 `rules/scoped/` 下对应的 `.md` 放进目标仓库的 `.agents/rules/`。
+- **Commands**：按需挂载 `commands/*.md` 作为自定义命令，显式触发、避免误触。
+- **Skills / Plugin**：可直接安装 `skills/` 下的 3 个精简技能，或直接挂载 `dist/antigravity/plugin/`（内置 `plugin.json`、合并后的全局规则与 3 个技能）。
+
+### 2. Cursor（按需使用）
+
+- **Rules**：使用 `rulesx` 把生成的 `.mdc` 装进目标项目的 `.cursor/rules/`：
+  ```bash
+  npx rulesx add ./dist/cursor/rules --rule '*.mdc'
+  ```
+- **Commands**：将 `dist/cursor/commands/*.md` 复制到目标项目的 `.cursor/commands/` 即可作为斜杠命令使用。
+- **Skills**：按需使用 `npx skills add gawainx/antarx-dev-skills` 安装。
+
+### 3. Codex（特殊场合兜底）
+
+Codex 没有原生 rules 机制，构建脚本会自动把三层内容“拍扁”成 Codex 原生支持的 `AGENTS.md` + `skills/` 兼容层：
+
+- **全局 Rules → `~/.codex/AGENTS.md`**：
+  ```bash
+  ./scripts/sync_to_local.sh --sync-agents
+  # 覆盖已有文件时加 --force-agents；Claude Code 用 --sync-claude
+  ```
+- **Commands + Scoped Rules + Skills → `dist/codex/skills/`**：所有命令（如 `$clarify`、`$design-plan`、`$merge-worktree`）和条件规则（如 `$rule-ui-layout`、`$rule-swiftui-settings`）都会自动包装成带 `agents/openai.yaml` 的 Codex 兼容技能。详见 [.codex/INSTALL.md](.codex/INSTALL.md)。
+
+## 同步与自检
 
 ```bash
-npx skills add gawainx/antarx-dev-skills -g -a codex
-```
-
-## 技能列表
-
-| 技能 | 用途 |
-| --- | --- |
-| [requirement-clarification](skills/planning/requirement-clarification/SKILL.md) | 澄清目标、范围和验收标准 |
-| [design-plan-doc-writer](skills/planning/design-plan-doc-writer/SKILL.md) | 基于已确认的需求编写设计文档和开发计划 |
-| [using-git-worktrees](skills/git/using-git-worktrees/SKILL.md) | 创建并准备好隔离的 Git worktree |
-| [merge-worktree-to-source-branch](skills/git/merge-worktree-to-source-branch/SKILL.md) | 将 worktree 的改动通过 fast-forward 合并回源分支 |
-| [dispatching-parallel-agents](skills/collaboration/dispatching-parallel-agents/SKILL.md) | 把彼此独立的任务分派给多个并行 Agent |
-| [systematic-debugging](skills/quality/systematic-debugging/SKILL.md) | 基于证据定位根因并验证修复 |
-| [local-llm-deployment-planning](skills/inference/local-llm-deployment-planning/SKILL.md) | 对比本地 LLM 部署方案、模型质量、性能以及内存/SSD 卸载策略 |
-| [ui-layout-discipline](skills/ui/ui-layout-discipline/SKILL.md) | 检查并修复 UI 布局问题 |
-| [swiftui-macos-settings-window-pattern](skills/ui/swiftui-macos-settings-window-pattern/SKILL.md) | 用 SwiftUI 构建 macOS 应用的设置窗口 |
-| [dida-task-creator](skills/integration/dida-task-creator/SKILL.md) | 通过本地 `dida` CLI 创建滴答清单任务 |
-| [writing-flavor-review](skills/writing/writing-flavor-review/SKILL.md) | 审查文章里生硬、像 AI 写的表达，并给出精准修改建议 |
-
-## 更新与卸载技能
-
-```bash
-# 查看本仓库提供的技能列表
-npx skills add gawainx/antarx-dev-skills --list
-
-# 查看全局已安装的技能
-npx skills list -g
-
-# 更新或卸载指定的全局技能
-npx skills update requirement-clarification -g
-npx skills remove requirement-clarification -g
-```
-
-安装路径和记录都由 CLI 统一管理。修改本仓库里的技能源码后，用 CLI 更新已安装的技能即可。
-
-## 项目文档的保存位置
-
-需求澄清、设计文档和开发计划通常放在同一份文档里，按阶段逐步补全。如果当前环境有 DEVONthink MCP，使用 [awesome-devonthink](https://github.com/gawainx/awesome-devonthink/tree/master/using-dt-skills) 提供的 `dt-writing-project-documents` 技能保存（该技能需单独安装）；如果没装或没启用 DEVONthink MCP，就直接存到项目根目录的 `docs/` 下。
-
-## 全局 Codex 与 Claude 文件
-
-本仓库还提供了 [DESIGN.md](DESIGN.md) 和 [AGENTS.root.md](AGENTS.root.md)，可以按需单独安装。其中 `AGENTS.root.md` 同时作为 Codex 的 `AGENTS.md` 和 Claude Code 的 `CLAUDE.md` 的源文件。在仓库根目录执行以下命令：
-
-```bash
-# 预览或仅为 Codex 安装 DESIGN.md
-./scripts/sync_to_local.sh --dry-run
-./scripts/sync_to_local.sh
-
-# 安装 DESIGN.md 和 Codex 的 AGENTS.md
-./scripts/sync_to_local.sh --sync-agents
-
-# 安装 DESIGN.md 和 Claude 的 CLAUDE.md
-./scripts/sync_to_local.sh --sync-claude
-
-# 检查 DESIGN.md；加上 --check-agents 或 --check-claude 可一并检查对应链接
+# 检查源码目录结构；按需附带 --check-antigravity-rules / --check-agents / --check-claude
 ./scripts/doctor.sh
 ```
 
-这两个脚本只管理全局文件，目标路径配置见 [.env.example](.env.example)。如果现有的 `DESIGN.md` 不是来自本项目，脚本会直接停下来。要覆盖已有的 `AGENTS.md` 需要加 `--sync-agents --force-agents`；要覆盖已有的 `CLAUDE.md` 需要加 `--sync-claude --force-claude`。
+目标路径默认规则与自定义覆盖方式见 [.env.example](.env.example)。
 
-## 维护说明
+## 项目文档的保存位置
 
-技能源码位于 `skills/<category>/<skill-name>/`，开发规范见 [AGENTS.md](AGENTS.md)。直接在本仓库修改、提交并推送源码即可，用户侧通过 CLI 安装和更新。
+需求澄清、设计文档和开发计划默认合在同一份文档里按阶段补全。如果当前环境有 DEVONthink MCP，使用 [awesome-devonthink](https://github.com/gawainx/awesome-devonthink/tree/master/using-dt-skills) 提供的 `dt-writing-project-documents` 技能保存；否则存到项目根目录的 `docs/` 下。
+
+## 变更记录与维护
+
+- 版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+- 仓库开发与提交流程见 [AGENTS.md](AGENTS.md)。

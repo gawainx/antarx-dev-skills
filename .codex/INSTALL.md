@@ -1,14 +1,23 @@
 # Codex 安装说明
 
-使用官方 CLI 安装和管理技能：
+从 `v2.0.0` 起，仓库采用「Rules / Commands / Skills」三层单一事实源。由于 Codex 没有原生 rules 机制，先运行适配构建脚本生成 Codex 专用产物：
+
+```bash
+./scripts/build-adapters.sh
+```
+
+构建完成后会在 `dist/codex/` 下生成两类内容：
+
+1. **全局约束（`dist/codex/AGENTS.md`）**：由 `rules/global/*.md` 自动拼接而成。按需软链到 `~/.codex/AGENTS.md`：
+   ```bash
+   ./scripts/sync_to_local.sh --sync-agents
+   # 若需覆盖已有的 AGENTS.md，先确认备份后再加 --force-agents
+   ```
+2. **完整兼容技能包（`dist/codex/skills/`）**：包含原生 3 个技能、5 个显式命令（`$clarify`、`$design-plan`、`$flavor-review`、`$worktree`、`$merge-worktree`）以及 4 个按需条件规则（`$rule-ui-layout`、`$rule-shadcn-ui`、`$rule-swiftui-settings`、`$rule-debugging-basics`）。
+
+如果只需要安装仓库的 3 个核心技能，也可以直接通过官方 CLI 安装：
 
 ```bash
 npx skills add gawainx/antarx-dev-skills -g -a codex
 npx skills list -g -a codex
-npx skills update requirement-clarification -g
-npx skills remove requirement-clarification -g -a codex
 ```
-
-安装时按需勾选需要的技能；去掉 `-g` 就是装到当前项目里。已安装的技能由 CLI 统一管理，不会软链接到本仓库源码。
-
-`DESIGN.md` 和 `AGENTS.md` 是单独的全局配置文件，需要时按 [README.md](../README.md#全局-codex-与-claude-文件) 的步骤手动安装。`scripts/sync_to_local.sh` 和 `scripts/doctor.sh` 不会安装、更新、卸载或检查技能。
