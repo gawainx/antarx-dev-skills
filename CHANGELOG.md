@@ -12,6 +12,7 @@
 
 ### 新增功能
 
+- **统一安装 CLI（`bin/ax-harness`）**：提供 `ax-harness install`（默认安装三端）、`ax-harness agy` / `cursor` / `codex` / `claude` 单端快捷安装、`ax-harness status` 状态检查、`ax-harness uninstall` 安全卸载，支持 `--dry-run`、`--force`、`--project`、`--no-agents`、`--with-scoped-rules`。
 - **多端自动适配构建（`scripts/build-adapters.sh`）**：从单一事实源一键生成：
   - `dist/antigravity/`：Antigravity 规则、命令、技能及开箱即用的 Plugin 包（`dist/antigravity/plugin/`）。
   - `dist/cursor/`：Cursor `.mdc` 规则（可直接用 `npx rulesx add` 安装）与 `.cursor/commands/` 命令。

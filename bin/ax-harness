@@ -1,0 +1,452 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ax-harness: Unified installer for Antigravity, Cursor, and Codex harnesses.
+
+resolve_script_path() {
+  local src="${BASH_SOURCE[0]}"
+  while [[ -L "$src" ]]; do
+    local dir
+    dir="$(cd -P "$(dirname "$src")" && pwd)"
+    src="$(readlink "$src")"
+    [[ "$src" != /* ]] && src="${dir}/${src}"
+  done
+  cd -P "$(dirname "$src")" && pwd
+}
+
+BIN_DIR="$(resolve_script_path)"
+REPO_ROOT="$(cd "${BIN_DIR}/.." && pwd)"
+BUILD_SCRIPT="${REPO_ROOT}/scripts/build-adapters.sh"
+CONFIG_FILE="${REPO_ROOT}/.env"
+
+DRY_RUN=0
+FORCE=0
+WITH_SCOPED_RULES=0
+NO_AGENTS=0
+PROJECT_DIR=""
+
+# Configurable paths (can be overridden via .env or env vars)
+ANTIGRAVITY_CONFIG_DIR="${ANTIGRAVITY_CONFIG_DIR:-}"
+ANTIGRAVITY_RULES_DIR="${ANTIGRAVITY_RULES_DIR:-}"
+CURSOR_CONFIG_DIR="${CURSOR_CONFIG_DIR:-}"
+CODEX_CONFIG_DIR="${CODEX_CONFIG_DIR:-}"
+CODEX_AGENTS_FILE="${CODEX_AGENTS_FILE:-}"
+CLAUDE_AGENTS_FILE="${CLAUDE_AGENTS_FILE:-}"
+
+load_config() {
+  local line key value
+  [[ -f "$CONFIG_FILE" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "${line:0:1}" == "#" ]] && continue
+    [[ "$line" != *=* ]] && continue
+    key="${line%%=*}"
+    value="${line#*=}"
+    case "$key" in
+      ANTIGRAVITY_CONFIG_DIR|ANTIGRAVITY_RULES_DIR|CURSOR_CONFIG_DIR|CODEX_CONFIG_DIR|CODEX_AGENTS_FILE|CLAUDE_AGENTS_FILE)
+        if [[ -z "${!key:-}" ]]; then
+          printf -v "$key" '%s' "$value"
+        fi
+        ;;
+    esac
+  done < "$CONFIG_FILE"
+}
+
+load_config
+
+AGY_DIR="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"
+AGY_RULES_DIR="${ANTIGRAVITY_RULES_DIR:-${AGY_DIR}/rules}"
+AGY_COMMANDS_DIR="${AGY_DIR}/commands"
+AGY_SKILLS_DIR="${AGY_DIR}/skills"
+
+CURSOR_DIR="${CURSOR_CONFIG_DIR:-$HOME/.cursor}"
+CODEX_DIR="${CODEX_CONFIG_DIR:-$HOME/.codex}"
+CODEX_AGENTS_TARGET="${CODEX_AGENTS_FILE:-${CODEX_DIR}/AGENTS.md}"
+CODEX_SKILLS_DIR="${CODEX_DIR}/skills"
+CLAUDE_AGENTS_TARGET="${CLAUDE_AGENTS_FILE:-$HOME/.claude/CLAUDE.md}"
+
+SKIPPED_CONFLICTS=0
+
+log()  { echo "[ax-harness] $*"; }
+warn() { echo "[ax-harness][WARN] $*" >&2; }
+
+usage() {
+  cat <<'EOF'
+用法:
+  ax-harness install [目标...] [选项]     安装指定目标（默认不传目标时安装三端: agy cursor codex）
+  ax-harness agy [选项]                   快捷安装：仅安装 Antigravity
+  ax-harness cursor [选项]                快捷安装：仅安装 Cursor
+  ax-harness codex [选项]                 快捷安装：仅安装 Codex
+  ax-harness claude [选项]                快捷安装：仅安装 Claude Code (CLAUDE.md)
+  ax-harness uninstall [目标...] [选项]   卸载由本仓库管理的软链（默认三端，绝不删除非本仓库文件）
+  ax-harness status [目标...] [选项]      检查三端安装状态（别名: doctor）
+  ax-harness build                        仅构建 dist/ 适配产物，不安装到本机
+
+可选目标:
+  agy | antigravity    全局 rules + commands + 3 个核心 skills
+  cursor               .mdc 规则 + commands（默认装到 ~/.cursor/，传 --project 装到项目 .cursor/）
+  codex                AGENTS.md + 全部兼容 skills（含命令和条件规则封装）
+  claude               CLAUDE.md（由 rules/global 自动拼接）
+  all                  等价于 agy cursor codex
+
+常用选项:
+  -n, --dry-run            仅预览将要执行的操作，不改动磁盘
+  -f, --force              覆盖已存在且非本仓库管理的同名文件/软链
+  -p, --project <目录>     Cursor 安装/检查/卸载时指向指定项目目录的 .cursor/
+      --with-scoped-rules  Antigravity 同时将 rules/scoped/*.md 装入全局 rules
+      --no-agents          Codex 仅安装 skills，不触碰 AGENTS.md
+  -h, --help               显示本帮助信息
+
+示例:
+  ax-harness install --dry-run
+  ax-harness install
+  ax-harness agy
+  ax-harness cursor --project ~/code/my-app
+  ax-harness codex --no-agents
+  ax-harness status
+  ax-harness uninstall agy
+EOF
+}
+
+run_cmd() {
+  if [[ "$DRY_RUN" -eq 1 ]]; then
+    echo "[dry-run] $*"
+  else
+    "$@"
+  fi
+}
+
+canonical_link_target() {
+  local target="$1"
+  python3 - "$target" <<'PY'
+import os, sys
+p = sys.argv[1]
+if os.path.islink(p):
+    print(os.path.realpath(p))
+PY
+}
+
+is_managed_by_repo() {
+  local target="$1"
+  [[ -L "$target" ]] || return 1
+  local resolved
+  resolved="$(canonical_link_target "$target")"
+  [[ -n "$resolved" && ( "$resolved" == "$REPO_ROOT"/* ) ]]
+}
+
+link_entry() {
+  local src="$1" target="$2" label="$3"
+
+  if [[ -L "$target" && "$target" -ef "$src" ]]; then
+    log "[OK]   $label 已就绪: $target"
+    return 0
+  fi
+
+  if [[ -e "$target" || -L "$target" ]]; then
+    if [[ "$FORCE" -ne 1 ]]; then
+      warn "[SKIP] $label 已存在且非本仓库链接: $target（加 --force 可覆盖）"
+      SKIPPED_CONFLICTS=$((SKIPPED_CONFLICTS + 1))
+      return 0
+    fi
+    if [[ -d "$target" && ! -L "$target" ]]; then
+      run_cmd rm -rf "$target"
+    else
+      run_cmd rm -f "$target"
+    fi
+  fi
+
+  run_cmd mkdir -p "$(dirname "$target")"
+  run_cmd ln -s "$src" "$target"
+  log "[LINK] $label -> $target"
+}
+
+unlink_entry() {
+  local target="$1" label="$2"
+  if [[ ! -e "$target" && ! -L "$target" ]]; then
+    return 0
+  fi
+  if is_managed_by_repo "$target"; then
+    run_cmd rm -f "$target"
+    log "[DEL]  已移除 $label: $target"
+  else
+    warn "[KEEP] $label 非本仓库管理，已跳过: $target"
+  fi
+}
+
+check_entry() {
+  local src="$1" target="$2" label="$3"
+  if [[ -L "$target" && "$target" -ef "$src" ]]; then
+    echo "  [PASS] $label -> $target"
+  elif [[ -e "$target" || -L "$target" ]]; then
+    echo "  [DIFF] $label 存在但未指向本仓库: $target"
+  else
+    echo "  [MISS] $label 未安装: $target"
+  fi
+}
+
+ensure_built() {
+  if [[ "$DRY_RUN" -eq 1 && -d "${REPO_ROOT}/dist" ]]; then
+    echo "[dry-run] ${BUILD_SCRIPT}"
+    return 0
+  fi
+  "$BUILD_SCRIPT"
+}
+
+cursor_base_dir() {
+  if [[ -n "$PROJECT_DIR" ]]; then
+    printf '%s/.cursor' "${PROJECT_DIR%/}"
+  else
+    printf '%s' "$CURSOR_DIR"
+  fi
+}
+
+# --- Install handlers ---
+
+install_agy() {
+  log "=== 安装 Antigravity ==="
+  for rf in "${REPO_ROOT}"/rules/global/*.md; do
+    link_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "agy/rule/$(basename "$rf")"
+  done
+  if [[ "$WITH_SCOPED_RULES" -eq 1 ]]; then
+    for rf in "${REPO_ROOT}"/rules/scoped/*.md; do
+      link_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "agy/scoped-rule/$(basename "$rf")"
+    done
+  fi
+  for cf in "${REPO_ROOT}"/commands/*.md; do
+    link_entry "$cf" "${AGY_COMMANDS_DIR}/$(basename "$cf")" "agy/cmd/$(basename "$cf")"
+  done
+  for sd in "${REPO_ROOT}"/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    link_entry "${sd%/}" "${AGY_SKILLS_DIR}/${name}" "agy/skill/${name}"
+  done
+}
+
+install_cursor() {
+  local base
+  base="$(cursor_base_dir)"
+  log "=== 安装 Cursor (${base}) ==="
+  for rf in "${REPO_ROOT}"/dist/cursor/rules/*.mdc; do
+    link_entry "$rf" "${base}/rules/$(basename "$rf")" "cursor/rule/$(basename "$rf")"
+  done
+  for cf in "${REPO_ROOT}"/dist/cursor/commands/*.md; do
+    link_entry "$cf" "${base}/commands/$(basename "$cf")" "cursor/cmd/$(basename "$cf")"
+  done
+}
+
+install_codex() {
+  log "=== 安装 Codex ==="
+  if [[ "$NO_AGENTS" -eq 0 ]]; then
+    link_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CODEX_AGENTS_TARGET" "codex/AGENTS.md"
+  else
+    log "[SKIP] 按 --no-agents 跳过 AGENTS.md"
+  fi
+  for sd in "${REPO_ROOT}"/dist/codex/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    link_entry "${sd%/}" "${CODEX_SKILLS_DIR}/${name}" "codex/skill/${name}"
+  done
+}
+
+install_claude() {
+  log "=== 安装 Claude Code ==="
+  link_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CLAUDE_AGENTS_TARGET" "claude/CLAUDE.md"
+}
+
+# --- Uninstall handlers ---
+
+uninstall_agy() {
+  log "=== 卸载 Antigravity ==="
+  for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
+    unlink_entry "${AGY_RULES_DIR}/$(basename "$rf")" "agy/rule/$(basename "$rf")"
+  done
+  for cf in "${REPO_ROOT}"/commands/*.md; do
+    unlink_entry "${AGY_COMMANDS_DIR}/$(basename "$cf")" "agy/cmd/$(basename "$cf")"
+  done
+  for sd in "${REPO_ROOT}"/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    unlink_entry "${AGY_SKILLS_DIR}/${name}" "agy/skill/${name}"
+  done
+}
+
+uninstall_cursor() {
+  local base
+  base="$(cursor_base_dir)"
+  log "=== 卸载 Cursor (${base}) ==="
+  for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
+    local stem
+    stem="$(basename "$rf" .md)"
+    unlink_entry "${base}/rules/${stem}.mdc" "cursor/rule/${stem}.mdc"
+  done
+  for cf in "${REPO_ROOT}"/commands/*.md; do
+    unlink_entry "${base}/commands/$(basename "$cf")" "cursor/cmd/$(basename "$cf")"
+  done
+}
+
+uninstall_codex() {
+  log "=== 卸载 Codex ==="
+  if [[ "$NO_AGENTS" -eq 0 ]]; then
+    unlink_entry "$CODEX_AGENTS_TARGET" "codex/AGENTS.md"
+  fi
+  if [[ -d "$CODEX_SKILLS_DIR" ]]; then
+    for entry in "${CODEX_SKILLS_DIR}"/*; do
+      [[ -e "$entry" || -L "$entry" ]] || continue
+      if is_managed_by_repo "$entry"; then
+        unlink_entry "$entry" "codex/skill/$(basename "$entry")"
+      fi
+    done
+  fi
+}
+
+uninstall_claude() {
+  log "=== 卸载 Claude Code ==="
+  unlink_entry "$CLAUDE_AGENTS_TARGET" "claude/CLAUDE.md"
+}
+
+# --- Status handlers ---
+
+status_agy() {
+  echo "[Antigravity] ${AGY_DIR}"
+  for rf in "${REPO_ROOT}"/rules/global/*.md; do
+    check_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "rule/$(basename "$rf")"
+  done
+  for cf in "${REPO_ROOT}"/commands/*.md; do
+    check_entry "$cf" "${AGY_COMMANDS_DIR}/$(basename "$cf")" "cmd/$(basename "$cf")"
+  done
+  for sd in "${REPO_ROOT}"/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    check_entry "${sd%/}" "${AGY_SKILLS_DIR}/${name}" "skill/${name}"
+  done
+}
+
+status_cursor() {
+  local base
+  base="$(cursor_base_dir)"
+  echo "[Cursor] ${base}"
+  if [[ ! -d "${REPO_ROOT}/dist/cursor" ]]; then
+    echo "  [WARN] dist/cursor 尚未构建，请先运行 ax-harness build"
+    return
+  fi
+  for rf in "${REPO_ROOT}"/dist/cursor/rules/*.mdc; do
+    check_entry "$rf" "${base}/rules/$(basename "$rf")" "rule/$(basename "$rf")"
+  done
+  for cf in "${REPO_ROOT}"/dist/cursor/commands/*.md; do
+    check_entry "$cf" "${base}/commands/$(basename "$cf")" "cmd/$(basename "$cf")"
+  done
+}
+
+status_codex() {
+  echo "[Codex] ${CODEX_DIR}"
+  if [[ ! -d "${REPO_ROOT}/dist/codex" ]]; then
+    echo "  [WARN] dist/codex 尚未构建，请先运行 ax-harness build"
+    return
+  fi
+  check_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CODEX_AGENTS_TARGET" "AGENTS.md"
+  for sd in "${REPO_ROOT}"/dist/codex/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    check_entry "${sd%/}" "${CODEX_SKILLS_DIR}/${name}" "skill/${name}"
+  done
+}
+
+status_claude() {
+  echo "[Claude Code] ${CLAUDE_AGENTS_TARGET}"
+  check_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CLAUDE_AGENTS_TARGET" "CLAUDE.md"
+}
+
+# --- Argument parsing ---
+
+if [[ $# -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
+ACTION=""
+RAW_TARGETS=()
+
+case "$1" in
+  install|uninstall|status|doctor|build)
+    ACTION="$1"
+    [[ "$ACTION" == "doctor" ]] && ACTION="status"
+    shift
+    ;;
+  agy|antigravity|cursor|codex|claude|all)
+    ACTION="install"
+    ;;
+  -h|--help|help)
+    usage
+    exit 0
+    ;;
+  *)
+    echo "未知命令: $1" >&2
+    usage >&2
+    exit 2
+    ;;
+esac
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -n|--dry-run) DRY_RUN=1; shift ;;
+    -f|--force) FORCE=1; shift ;;
+    --with-scoped-rules) WITH_SCOPED_RULES=1; shift ;;
+    --no-agents) NO_AGENTS=1; shift ;;
+    -p|--project)
+      [[ $# -ge 2 ]] || { echo "--project 需要指定目录路径" >&2; exit 2; }
+      PROJECT_DIR="$2"
+      shift 2
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    agy|antigravity|cursor|codex|claude|all)
+      RAW_TARGETS+=("$1")
+      shift
+      ;;
+    *)
+      echo "未知参数或目标: $1" >&2
+      usage >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [[ "$ACTION" == "build" ]]; then
+  "$BUILD_SCRIPT"
+  exit 0
+fi
+
+TARGETS=()
+if [[ ${#RAW_TARGETS[@]} -eq 0 ]]; then
+  TARGETS=(agy cursor codex)
+else
+  for t in "${RAW_TARGETS[@]}"; do
+    case "$t" in
+      all) TARGETS+=(agy cursor codex) ;;
+      antigravity) TARGETS+=(agy) ;;
+      *) TARGETS+=("$t") ;;
+    esac
+  done
+fi
+
+if [[ "$ACTION" == "install" ]]; then
+  need_build=0
+  for t in "${TARGETS[@]}"; do
+    [[ "$t" == "cursor" || "$t" == "codex" || "$t" == "claude" ]] && need_build=1
+  done
+  [[ "$need_build" -eq 1 ]] && ensure_built
+fi
+
+for t in "${TARGETS[@]}"; do
+  "${ACTION}_${t}"
+done
+
+if [[ "$ACTION" == "install" && "$SKIPPED_CONFLICTS" -gt 0 ]]; then
+  warn "共有 ${SKIPPED_CONFLICTS} 项因本地已存在非本仓库文件而跳过；如需覆盖请确认后加 --force 重跑。"
+fi

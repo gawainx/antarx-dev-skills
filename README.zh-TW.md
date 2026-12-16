@@ -17,18 +17,18 @@
 ## 快速开始
 
 ```bash
-# 1. 生成 Antigravity / Cursor / Codex 三端适配产物
-./scripts/build-adapters.sh
+# 1. 可选：将 ax-harness 链接到 PATH
+ln -s "$(pwd)/bin/ax-harness" ~/.local/bin/ax-harness
 
-# 2. 按需同步 Antigravity 全局规则 / Codex AGENTS.md / Claude CLAUDE.md
-./scripts/sync_to_local.sh --dry-run --sync-antigravity-rules
-./scripts/sync_to_local.sh --sync-antigravity-rules
+# 2. 预览或默认安装三端（Antigravity + Cursor + Codex）
+ax-harness install --dry-run
+ax-harness install
 
-# 3. Cursor 安装生成的 .mdc 规则
-npx rulesx add ./dist/cursor/rules --rule '*.mdc'
-
-# 4. 检查源码与链接状态
-./scripts/doctor.sh
+# 3. 单端快捷安装与状态检查
+ax-harness agy
+ax-harness cursor --project ~/code/my-app
+ax-harness codex --no-agents
+ax-harness status
 ```
 
 详细用法与变更说明请参考 [README.md](README.md) 与 [CHANGELOG.md](CHANGELOG.md)。

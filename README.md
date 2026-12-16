@@ -14,7 +14,33 @@
 | **Skills** | `skills/` | 带 CLI 协议、脚本或深度工具箱的能力包 | [dida-task-creator](skills/dida-task-creator/SKILL.md)、[local-llm-deployment-planning](skills/local-llm-deployment-planning/SKILL.md)、[systematic-debugging](skills/systematic-debugging/SKILL.md) |
 | **Templates** | `templates/` | 供命令按需读取的参考模板 | [framework.md](templates/design-plan/framework.md)、[r001-inspector-panel.md](templates/design-plan/r001-inspector-panel.md) |
 
-## 三端使用方式
+## 一键安装（`ax-harness`）
+
+仓库内置了统一安装脚本 [bin/ax-harness](bin/ax-harness)，自动完成构建与三端软链安装，默认绝不覆盖本机已有的非本仓库文件：
+
+```bash
+# 可选：链接到 PATH，之后可在任意目录直接运行 ax-harness
+ln -s "$(pwd)/bin/ax-harness" ~/.local/bin/ax-harness
+
+# 预览将要安装的全部内容
+ax-harness install --dry-run
+
+# 默认安装三端（Antigravity + Cursor + Codex）
+ax-harness install
+
+# 单端快捷安装
+ax-harness agy                              # 只装 Antigravity（rules + commands + 3 个核心 skills）
+ax-harness cursor                           # 只装 Cursor（~/.cursor/rules + ~/.cursor/commands）
+ax-harness cursor --project ~/code/my-app   # 装到指定项目的 .cursor/
+ax-harness codex                            # 只装 Codex（AGENTS.md + 全部兼容 skills）
+ax-harness codex --no-agents                # 只装 Codex skills，不动 AGENTS.md
+
+# 检查状态与安全卸载（只移除指向本仓库的软链）
+ax-harness status
+ax-harness uninstall agy
+```
+
+## 三端使用方式（手动明细）
 
 先在仓库根目录生成三端适配产物（输出到被 `.gitignore` 忽略的 `dist/`）：
 
