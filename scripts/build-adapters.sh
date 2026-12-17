@@ -95,16 +95,80 @@ for rf in global_rule_files:
 
 flattened_agents_md = "\n".join(flattened_sections).rstrip() + "\n"
 
-# 2. Build Antigravity outputs
+def expand_glob_pattern(pattern: str):
+    m = re.search(r"\{([^{}]+)\}", pattern)
+    if not m:
+        return [pattern]
+    prefix = pattern[: m.start()]
+    suffix = pattern[m.end() :]
+    out = []
+    for part in m.group(1).split(","):
+        out.extend(expand_glob_pattern(prefix + part.strip() + suffix))
+    return out
+
+def format_agy_globs(globs_val) -> str:
+    raw_items = globs_val if isinstance(globs_val, list) else [x.strip() for x in str(globs_val).split(",")]
+    normalized = []
+    for item in raw_items:
+        item = item.strip()
+        if not item:
+            continue
+        for expanded in expand_glob_pattern(item):
+            if not expanded.startswith(("**/", "/", "*")):
+                expanded = f"**/{expanded}"
+            normalized.append(expanded)
+    return ", ".join(normalized)
+
+def render_agy_rule(meta: dict, body: str) -> str:
+    fm_lines = ["---"]
+    always_apply = str(meta.get("alwaysApply", "false")).lower() == "true"
+    globs_val = meta.get("globs")
+    desc = meta.get("description", "").strip()
+
+    if always_apply:
+        fm_lines.append("trigger: always_on")
+    elif globs_val:
+        fm_lines.append("trigger: glob")
+        fm_lines.append(f"globs: {format_agy_globs(globs_val)}")
+    elif desc:
+        fm_lines.append("trigger: model_decision")
+    else:
+        fm_lines.append("trigger: manual")
+
+    if desc:
+        fm_lines.append(f"description: {desc}")
+    fm_lines.append("---")
+    return "\n".join(fm_lines) + "\n\n" + body.rstrip() + "\n"
+
+def render_command_as_skill(cf: Path, target_dir: Path, repo_root: Path):
+    meta, body = split_frontmatter(cf.read_text(encoding="utf-8"))
+    name = meta.get("name", cf.stem)
+    desc = meta.get("description", extract_heading(body, name))
+    display = extract_heading(body, name)
+
+    # Inline templates for design-plan so the generated skill is self-contained
+    if name == "design-plan" and (repo_root / "templates" / "design-plan").is_dir():
+        shutil.copytree(repo_root / "templates" / "design-plan", target_dir / "references")
+        body = body.replace("templates/design-plan/", "references/")
+
+    skill_md = f"---\nname: {name}\ndescription: {desc}\n---\n\n{body.rstrip()}\n"
+    write_text(target_dir / "SKILL.md", skill_md)
+    return name, desc, display
+
+# 2. Build Antigravity outputs (native trigger rules + unified skills + plugin)
 ag_root = dist_root / "antigravity"
 for rf in global_rule_files:
-    shutil.copy2(rf, (ag_root / "rules").mkdir(parents=True, exist_ok=True) or (ag_root / "rules" / rf.name))
+    meta, body = split_frontmatter(rf.read_text(encoding="utf-8"))
+    write_text(ag_root / "rules" / rf.name, render_agy_rule(meta, body))
 for rf in scoped_rule_files:
-    shutil.copy2(rf, (ag_root / "scoped-rules").mkdir(parents=True, exist_ok=True) or (ag_root / "scoped-rules" / rf.name))
-for cf in command_files:
-    shutil.copy2(cf, (ag_root / "commands").mkdir(parents=True, exist_ok=True) or (ag_root / "commands" / cf.name))
+    meta, body = split_frontmatter(rf.read_text(encoding="utf-8"))
+    write_text(ag_root / "scoped-rules" / rf.name, render_agy_rule(meta, body))
 for sd in skill_dirs:
     shutil.copytree(sd, ag_root / "skills" / sd.name)
+for cf in command_files:
+    meta, _ = split_frontmatter(cf.read_text(encoding="utf-8"))
+    cmd_name = meta.get("name", cf.stem)
+    render_command_as_skill(cf, ag_root / "skills" / cmd_name, repo_root)
 
 # Antigravity plugin bundle
 ag_plugin = ag_root / "plugin"
@@ -121,14 +185,15 @@ write_text(
     + "\n",
 )
 write_text(ag_plugin / "rules" / "AGENTS.md", flattened_agents_md)
-for sd in skill_dirs:
-    shutil.copytree(sd, ag_plugin / "skills" / sd.name)
+shutil.copytree(ag_root / "skills", ag_plugin / "skills")
 
-# 3. Build Cursor outputs (.mdc rules + .cursor/commands)
+# 3. Build Cursor outputs (.mdc rules + .cursor/commands + native skills)
 cursor_rules_dir = dist_root / "cursor" / "rules"
 cursor_cmds_dir = dist_root / "cursor" / "commands"
+cursor_skills_dir = dist_root / "cursor" / "skills"
 cursor_rules_dir.mkdir(parents=True, exist_ok=True)
 cursor_cmds_dir.mkdir(parents=True, exist_ok=True)
+cursor_skills_dir.mkdir(parents=True, exist_ok=True)
 
 for rf in global_rule_files + scoped_rule_files:
     meta, body = split_frontmatter(rf.read_text(encoding="utf-8"))
@@ -149,6 +214,9 @@ for rf in global_rule_files + scoped_rule_files:
 for cf in command_files:
     shutil.copy2(cf, cursor_cmds_dir / cf.name)
 
+for sd in skill_dirs:
+    shutil.copytree(sd, cursor_skills_dir / sd.name)
+
 # 4. Build Codex outputs (AGENTS.md + unified skills/ compat layer)
 codex_root = dist_root / "codex"
 codex_skills = codex_root / "skills"
@@ -160,21 +228,11 @@ for sd in skill_dirs:
 
 # 4b. Wrap commands as Codex skills
 for cf in command_files:
-    meta, body = split_frontmatter(cf.read_text(encoding="utf-8"))
-    name = meta.get("name", cf.stem)
-    desc = meta.get("description", extract_heading(body, name))
-    display = extract_heading(body, name)
-    target_dir = codex_skills / name
-
-    # Inline templates for design-plan so the Codex skill is self-contained
-    if name == "design-plan" and (repo_root / "templates" / "design-plan").is_dir():
-        shutil.copytree(repo_root / "templates" / "design-plan", target_dir / "references")
-        body = body.replace("templates/design-plan/", "references/")
-
-    skill_md = f"---\nname: {name}\ndescription: {desc}\n---\n\n{body.rstrip()}\n"
-    write_text(target_dir / "SKILL.md", skill_md)
+    meta, _ = split_frontmatter(cf.read_text(encoding="utf-8"))
+    cmd_name = meta.get("name", cf.stem)
+    name, desc, display = render_command_as_skill(cf, codex_skills / cmd_name, repo_root)
     write_openai_yaml(
-        target_dir / "agents" / "openai.yaml",
+        codex_skills / name / "agents" / "openai.yaml",
         display,
         desc[:80],
         f"请使用 ${name} 执行该工作流。",

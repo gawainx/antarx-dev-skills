@@ -89,8 +89,9 @@ usage() {
   ax-harness build                        仅构建 dist/ 适配产物，不安装到本机
 
 可选目标:
-  agy | antigravity    全局 rules + commands + 3 个核心 skills
-  cursor               .mdc 规则 + commands（默认装到 ~/.cursor/，传 --project 装到项目 .cursor/）
+  agy | antigravity    原生 trigger 规则 + 统一 skills（含 3 个核心技能与 5 个斜杠命令）；
+                       传 --project 时仅安装项目级规则到 <目录>/.agents/rules/
+  cursor               .mdc 规则 + commands + 3 个原生核心 skills（默认 ~/.cursor/，传 --project 装到项目 .cursor/）
   codex                AGENTS.md + 全部兼容 skills（含命令和条件规则封装）
   claude               CLAUDE.md（由 rules/global 自动拼接）
   all                  等价于 agy cursor codex
@@ -98,8 +99,8 @@ usage() {
 常用选项:
   -n, --dry-run            仅预览将要执行的操作，不改动磁盘
   -f, --force              覆盖已存在且非本仓库管理的同名文件/软链
-  -p, --project <目录>     Cursor 安装/检查/卸载时指向指定项目目录的 .cursor/
-      --with-scoped-rules  Antigravity 同时将 rules/scoped/*.md 装入全局 rules
+  -p, --project <目录>     指向指定项目目录（Cursor 写入 .cursor/；Antigravity 仅写入 .agents/rules/）
+      --with-scoped-rules  Antigravity 同时安装 rules/scoped/*.md（已转为 trigger: glob / model_decision）
       --no-agents          Codex 仅安装 skills，不触碰 AGENTS.md
   -h, --help               显示本帮助信息
 
@@ -107,6 +108,7 @@ usage() {
   ax-harness install --dry-run
   ax-harness install
   ax-harness agy
+  ax-harness agy --project ~/code/my-app --with-scoped-rules
   ax-harness cursor --project ~/code/my-app
   ax-harness codex --no-agents
   ax-harness update
@@ -208,27 +210,114 @@ cursor_base_dir() {
   fi
 }
 
+check_repo_layout() {
+  echo "[Repo] ${REPO_ROOT}"
+  local d
+  for d in rules/global rules/scoped commands skills; do
+    if [[ -d "${REPO_ROOT}/${d}" ]]; then
+      echo "  [PASS] source directory exists: ${d}"
+    else
+      echo "  [FAIL] missing source directory: ${d}" >&2
+    fi
+  done
+}
+
+audit_agy_forced_paths() {
+  local scan_dir="${PROJECT_DIR:-$PWD}"
+  python3 - "$REPO_ROOT" "$scan_dir" "$HOME" <<'PY'
+import os
+import sys
+from pathlib import Path
+
+repo_root = Path(sys.argv[1])
+scan_dir = Path(sys.argv[2]).resolve()
+home = Path(sys.argv[3]).resolve()
+
+# 1. Check ~/.agents/skills/ overlap with repo-managed AGY skills
+global_agents_skills = home / ".agents" / "skills"
+dist_agy_skills = repo_root / "dist" / "antigravity" / "skills"
+repo_skill_names = set()
+if dist_agy_skills.is_dir():
+    repo_skill_names = {p.name for p in dist_agy_skills.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
+
+if global_agents_skills.is_dir():
+    entries = sorted([p.name for p in global_agents_skills.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()])
+    overlaps = sorted(repo_skill_names.intersection(entries))
+    if overlaps:
+        print(
+            f"  [WARN] ~/.agents/skills/ 存在与本仓库同名的 skill（Antigravity 会强制扫描该目录，虽由 ~/.gemini/config/skills/ 优先覆盖，建议避免重复维护）: {', '.join(overlaps)}"
+        )
+    elif entries:
+        print(
+            f"  [INFO] ~/.agents/skills/ 含 {len(entries)} 个外部 skill（Antigravity 会强制扫描，如需屏蔽请在 ~/.gemini/config/skills.json 配置 exclude）"
+        )
+
+# 2. Walk from scan_dir up to git repo root (stopping before $HOME) for .agent/.agents/_agent/_agents
+roots_to_check = []
+cur = scan_dir
+while True:
+    if cur == home:
+        break
+    roots_to_check.append(cur)
+    if (cur / ".git").exists() or cur.parent == cur:
+        break
+    cur = cur.parent
+
+dot_names = (".agent", ".agents", "_agent", "_agents")
+for base in roots_to_check:
+    for dn in dot_names:
+        cand = base / dn
+        if not cand.is_dir():
+            continue
+        found = []
+        for sub in ("rules", "skills", "workflows"):
+            subdir = cand / sub
+            if subdir.is_dir():
+                items = [p.name for p in sorted(subdir.iterdir()) if not p.name.startswith(".")]
+                if items:
+                    found.append(f"{sub}/({len(items)})")
+        if found:
+            print(
+                f"  [WARN] 检测到工作区目录 {cand}（含 {', '.join(found)}）：Antigravity 会强制自动读取且优先级高于全局 ~/.gemini/config/"
+            )
+PY
+}
+
 # --- Install handlers ---
 
 install_agy() {
-  log "=== 安装 Antigravity ==="
-  for rf in "${REPO_ROOT}"/rules/global/*.md; do
+  if [[ -n "$PROJECT_DIR" ]]; then
+    local proj_rules="${PROJECT_DIR%/}/.agents/rules"
+    log "=== 安装 Antigravity 项目级规则 (${proj_rules}) ==="
+    for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
+      link_entry "$rf" "${proj_rules}/$(basename "$rf")" "agy/project-rule/$(basename "$rf")"
+    done
+    if [[ "$WITH_SCOPED_RULES" -eq 1 ]]; then
+      for rf in "${REPO_ROOT}"/dist/antigravity/scoped-rules/*.md; do
+        link_entry "$rf" "${proj_rules}/$(basename "$rf")" "agy/project-scoped-rule/$(basename "$rf")"
+      done
+    fi
+    log "[INFO] 为避免与 Cursor 共享 .agents/skills/ 产生斜杠命令冲突，项目级不写入 .agents/skills/；工作流技能由全局 ~/.gemini/config/skills/ 提供。"
+    audit_agy_forced_paths
+    return 0
+  fi
+
+  log "=== 安装 Antigravity (${AGY_DIR}) ==="
+  for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
     link_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "agy/rule/$(basename "$rf")"
   done
   if [[ "$WITH_SCOPED_RULES" -eq 1 ]]; then
-    for rf in "${REPO_ROOT}"/rules/scoped/*.md; do
+    for rf in "${REPO_ROOT}"/dist/antigravity/scoped-rules/*.md; do
       link_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "agy/scoped-rule/$(basename "$rf")"
     done
   fi
-  for cf in "${REPO_ROOT}"/commands/*.md; do
-    link_entry "$cf" "${AGY_COMMANDS_DIR}/$(basename "$cf")" "agy/cmd/$(basename "$cf")"
-  done
-  for sd in "${REPO_ROOT}"/skills/*/; do
+  for sd in "${REPO_ROOT}"/dist/antigravity/skills/*/; do
     [[ -f "${sd}SKILL.md" ]] || continue
     local name
     name="$(basename "$sd")"
     link_entry "${sd%/}" "${AGY_SKILLS_DIR}/${name}" "agy/skill/${name}"
   done
+  audit_agy_forced_paths
 }
 
 install_cursor() {
@@ -240,6 +329,12 @@ install_cursor() {
   done
   for cf in "${REPO_ROOT}"/dist/cursor/commands/*.md; do
     link_entry "$cf" "${base}/commands/$(basename "$cf")" "cursor/cmd/$(basename "$cf")"
+  done
+  for sd in "${REPO_ROOT}"/dist/cursor/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    link_entry "${sd%/}" "${base}/skills/${name}" "cursor/skill/${name}"
   done
 }
 
@@ -266,19 +361,33 @@ install_claude() {
 # --- Uninstall handlers ---
 
 uninstall_agy() {
-  log "=== 卸载 Antigravity ==="
+  if [[ -n "$PROJECT_DIR" ]]; then
+    local proj_rules="${PROJECT_DIR%/}/.agents/rules"
+    log "=== 卸载 Antigravity 项目级规则 (${proj_rules}) ==="
+    for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
+      unlink_entry "${proj_rules}/$(basename "$rf")" "agy/project-rule/$(basename "$rf")"
+    done
+    return 0
+  fi
+
+  log "=== 卸载 Antigravity (${AGY_DIR}) ==="
   for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
     unlink_entry "${AGY_RULES_DIR}/$(basename "$rf")" "agy/rule/$(basename "$rf")"
   done
-  for cf in "${REPO_ROOT}"/commands/*.md; do
-    unlink_entry "${AGY_COMMANDS_DIR}/$(basename "$cf")" "agy/cmd/$(basename "$cf")"
-  done
-  for sd in "${REPO_ROOT}"/skills/*/; do
-    [[ -f "${sd}SKILL.md" ]] || continue
-    local name
-    name="$(basename "$sd")"
-    unlink_entry "${AGY_SKILLS_DIR}/${name}" "agy/skill/${name}"
-  done
+  # Clean up legacy managed symlinks under ~/.gemini/config/commands/ if present
+  if [[ -d "$AGY_COMMANDS_DIR" ]]; then
+    for cf in "${REPO_ROOT}"/commands/*.md; do
+      unlink_entry "${AGY_COMMANDS_DIR}/$(basename "$cf")" "agy/legacy-cmd/$(basename "$cf")"
+    done
+  fi
+  if [[ -d "$AGY_SKILLS_DIR" ]]; then
+    for entry in "${AGY_SKILLS_DIR}"/*; do
+      [[ -e "$entry" || -L "$entry" ]] || continue
+      if is_managed_by_repo "$entry"; then
+        unlink_entry "$entry" "agy/skill/$(basename "$entry")"
+      fi
+    done
+  fi
 }
 
 uninstall_cursor() {
@@ -293,6 +402,14 @@ uninstall_cursor() {
   for cf in "${REPO_ROOT}"/commands/*.md; do
     unlink_entry "${base}/commands/$(basename "$cf")" "cursor/cmd/$(basename "$cf")"
   done
+  if [[ -d "${base}/skills" ]]; then
+    for entry in "${base}/skills"/*; do
+      [[ -e "$entry" || -L "$entry" ]] || continue
+      if is_managed_by_repo "$entry"; then
+        unlink_entry "$entry" "cursor/skill/$(basename "$entry")"
+      fi
+    done
+  fi
 }
 
 uninstall_codex() {
@@ -318,19 +435,36 @@ uninstall_claude() {
 # --- Status handlers ---
 
 status_agy() {
+  if [[ -n "$PROJECT_DIR" ]]; then
+    local proj_rules="${PROJECT_DIR%/}/.agents/rules"
+    echo "[Antigravity Project] ${proj_rules}"
+    if [[ ! -d "${REPO_ROOT}/dist/antigravity" ]]; then
+      echo "  [WARN] dist/antigravity 尚未构建，请先运行 ax-harness build"
+    else
+      for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
+        check_entry "$rf" "${proj_rules}/$(basename "$rf")" "project-rule/$(basename "$rf")"
+      done
+    fi
+    audit_agy_forced_paths
+    return 0
+  fi
+
   echo "[Antigravity] ${AGY_DIR}"
-  for rf in "${REPO_ROOT}"/rules/global/*.md; do
+  if [[ ! -d "${REPO_ROOT}/dist/antigravity" ]]; then
+    echo "  [WARN] dist/antigravity 尚未构建，请先运行 ax-harness build"
+    audit_agy_forced_paths
+    return 0
+  fi
+  for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
     check_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "rule/$(basename "$rf")"
   done
-  for cf in "${REPO_ROOT}"/commands/*.md; do
-    check_entry "$cf" "${AGY_COMMANDS_DIR}/$(basename "$cf")" "cmd/$(basename "$cf")"
-  done
-  for sd in "${REPO_ROOT}"/skills/*/; do
+  for sd in "${REPO_ROOT}"/dist/antigravity/skills/*/; do
     [[ -f "${sd}SKILL.md" ]] || continue
     local name
     name="$(basename "$sd")"
     check_entry "${sd%/}" "${AGY_SKILLS_DIR}/${name}" "skill/${name}"
   done
+  audit_agy_forced_paths
 }
 
 status_cursor() {
@@ -346,6 +480,12 @@ status_cursor() {
   done
   for cf in "${REPO_ROOT}"/dist/cursor/commands/*.md; do
     check_entry "$cf" "${base}/commands/$(basename "$cf")" "cmd/$(basename "$cf")"
+  done
+  for sd in "${REPO_ROOT}"/dist/cursor/skills/*/; do
+    [[ -f "${sd}SKILL.md" ]] || continue
+    local name
+    name="$(basename "$sd")"
+    check_entry "${sd%/}" "${base}/skills/${name}" "skill/${name}"
   done
 }
 
@@ -469,11 +609,11 @@ else
 fi
 
 if [[ "$ACTION" == "install" ]]; then
-  need_build=0
-  for t in "${TARGETS[@]}"; do
-    [[ "$t" == "cursor" || "$t" == "codex" || "$t" == "claude" ]] && need_build=1
-  done
-  [[ "$need_build" -eq 1 ]] && ensure_built
+  ensure_built
+fi
+
+if [[ "$ACTION" == "status" ]]; then
+  check_repo_layout
 fi
 
 for t in "${TARGETS[@]}"; do

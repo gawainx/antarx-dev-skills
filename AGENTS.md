@@ -15,11 +15,11 @@
 ## 三端产物构建与安装
 
 - 运行 `./scripts/build-adapters.sh` 从源码生成 `dist/` 下的三端适配产物（`dist/` 已加入 `.gitignore`，不提交进仓库）：
-  - `dist/antigravity/`：Antigravity 规则、命令、技能及可直接挂载的 Plugin 包（`dist/antigravity/plugin/`）。
-  - `dist/cursor/`：带 Cursor frontmatter 的 `.mdc` 规则（`dist/cursor/rules/*.mdc`）与 `.cursor/commands/` 命令。
+  - `dist/antigravity/`：带原生 `trigger: always_on / glob / model_decision` frontmatter 的规则、统一 `skills/`（含原生技能与由 `commands/` 转换的斜杠命令技能），以及可直接挂载的 Plugin 包（`dist/antigravity/plugin/`）。
+  - `dist/cursor/`：带 Cursor frontmatter 的 `.mdc` 规则（`dist/cursor/rules/*.mdc`）、`.cursor/commands/` 命令与 3 个原生核心技能（`dist/cursor/skills/`）。
   - `dist/codex/`：由 `rules/global/*.md` 自动拼接的 `AGENTS.md`，以及将 `commands/`、`skills/`、`rules/scoped/` 统一封装的兼容技能目录（`dist/codex/skills/`）。
-- Cursor 规则安装使用 `npx rulesx add ./dist/cursor/rules --rule '*.mdc'`，务必带上 `--rule '*.mdc'`；本文件（`AGENTS.md`）绝不能作为安装源。
-- 技能安装、更新和卸载通过 `npx skills` 完成；全局规则/指令软链通过 `scripts/sync_to_local.sh` 和 `scripts/doctor.sh` 管理。
+- Cursor 规则手动安装使用 `npx rulesx add ./dist/cursor/rules --rule '*.mdc'`，务必带上 `--rule '*.mdc'`；本文件（`AGENTS.md`）绝不能作为安装源。
+- 三端软链安装、更新、卸载与状态自检统一通过 `bin/ax-harness` 完成，各端严格写入各自私有目录（`~/.gemini/config/`、`~/.cursor/`、`~/.codex/`），绝不写入跨工具公共目录 `~/.agents/skills/`。
 - 任何安装、同步或覆盖本机全局配置的操作，都必须先拿到用户对本次操作的明确授权，先核对范围和影响。改动源码、检查报错或历史安装记录，都不算授权。
 
 ## 完成标准

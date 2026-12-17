@@ -32,19 +32,20 @@ curl -fsSL https://raw.githubusercontent.com/gawainx/antarx-dev-skills/master/in
 安装完成后即可在任意目录使用 `ax-harness`：
 
 ```bash
-ax-harness install --dry-run                # 预览三端安装动作
-ax-harness install                          # 默认安装三端（Antigravity + Cursor + Codex）
-ax-harness agy                              # 只装 Antigravity（rules + commands + 3 个核心 skills）
-ax-harness cursor                           # 只装 Cursor（~/.cursor/rules + ~/.cursor/commands）
-ax-harness cursor --project ~/code/my-app   # 装到指定项目的 .cursor/
-ax-harness codex                            # 只装 Codex（AGENTS.md + 全部兼容 skills）
-ax-harness codex --no-agents                # 只装 Codex skills，不动已有 AGENTS.md
-ax-harness update                           # 拉取最新更新并重建三端产物
-ax-harness status                           # 检查三端安装状态
-ax-harness uninstall agy                    # 安全卸载（仅移除指向本仓库的软链）
+ax-harness install --dry-run                             # 预览三端安装动作
+ax-harness install                                       # 默认安装三端（Antigravity + Cursor + Codex）
+ax-harness agy                                           # 只装 Antigravity（原生 trigger 规则 + 统一 skills）
+ax-harness agy --project ~/code/my-app --with-scoped-rules # 安装项目级 AGY 规则到 .agents/rules/
+ax-harness cursor                                        # 只装 Cursor（~/.cursor/rules + commands + 原生 skills）
+ax-harness cursor --project ~/code/my-app                # 装到指定项目的 .cursor/
+ax-harness codex                                         # 只装 Codex（AGENTS.md + 全部兼容 skills）
+ax-harness codex --no-agents                             # 只装 Codex skills，不动已有 AGENTS.md
+ax-harness update                                        # 拉取最新更新并重建三端产物
+ax-harness status                                        # 检查源码结构、三端安装状态与 AGY 强制扫描目录告警
+ax-harness uninstall agy                                 # 安全卸载（仅移除指向本仓库的软链）
 ```
 
-## 三端使用方式（手动明细）
+## 三端目录隔离与产物说明
 
 先在仓库根目录生成三端适配产物（输出到被 `.gitignore` 忽略的 `dist/`）：
 
@@ -52,42 +53,35 @@ ax-harness uninstall agy                    # 安全卸载（仅移除指向本�
 ./scripts/build-adapters.sh
 ```
 
+三端严格写入各自私有目录（`~/.gemini/config/`、`~/.cursor/`、`~/.codex/`），绝不写入跨工具公共目录 `~/.agents/skills/`：
+
 ### 1. Antigravity（主力）
 
-- **全局 Rules**：将 `rules/global/*.md` 软链到 `~/.gemini/config/rules/`（不挤占 skills/MCP 配额）：
-  ```bash
-  ./scripts/sync_to_local.sh --dry-run --sync-antigravity-rules
-  ./scripts/sync_to_local.sh --sync-antigravity-rules
-  ```
-- **条件 Rules**：按项目技术栈把 `rules/scoped/` 下对应的 `.md` 放进目标仓库的 `.agents/rules/`。
-- **Commands**：按需挂载 `commands/*.md` 作为自定义命令，显式触发、避免误触。
-- **Skills / Plugin**：可直接安装 `skills/` 下的 3 个精简技能，或直接挂载 `dist/antigravity/plugin/`（内置 `plugin.json`、合并后的全局规则与 3 个技能）。
+- **全局 Rules**：`dist/antigravity/rules/*.md`（已转换为原生 `trigger: always_on`）软链至 `~/.gemini/config/rules/`；附带 `--with-scoped-rules` 时同步软链 `dist/antigravity/scoped-rules/*.md`（已转换为 `trigger: glob` / `model_decision`）。
+- **统一 Skills（含斜杠命令）**：Antigravity 不扫描 `commands/` 目录，构建脚本会将 `commands/*.md` 统一封装为标准 `SKILL.md`，连同 3 个原生核心技能一并输出至 `dist/antigravity/skills/`，安装至 `~/.gemini/config/skills/`（同时支持 `/clarify`、`/design-plan` 等原生斜杠命令）。
+- **Plugin 包**：`dist/antigravity/plugin/` 内置 `plugin.json`、合并后的 `rules/AGENTS.md` 与全部 `dist/antigravity/skills/`，可直接挂载。
+- **项目级与 `.agent/` 强制扫描提示**：传入 `--project <目录>` 时仅将规则写入 `<目录>/.agents/rules/`，不写入 `.agents/skills/`（避免与 Cursor 共享 `.agents/skills/` 产生斜杠命令冲突）。由于 Antigravity 写死强制扫描 `~/.agents/skills/` 及工作区祖先目录下的 `.agent/`、`.agents/`、`_agent/`、`_agents/`（且工作区优先级高于全局），`ax-harness status` 会自动做只读扫描并给出覆盖/叠加告警。
 
 ### 2. Cursor（按需使用）
 
-- **Rules**：使用 `rulesx` 把生成的 `.mdc` 装进目标项目的 `.cursor/rules/`：
+- **私有目录隔离**：`ax-harness cursor` 将 `dist/cursor/rules/*.mdc`、`dist/cursor/commands/*.md` 以及 3 个原生核心技能 `dist/cursor/skills/` 写入 `~/.cursor/`（传 `--project <目录>` 时写入 `<目录>/.cursor/`）。
+- **Rules（手动方式）**：也可用 `rulesx` 将生成的 `.mdc` 装进目标项目的 `.cursor/rules/`：
   ```bash
   npx rulesx add ./dist/cursor/rules --rule '*.mdc'
   ```
-- **Commands**：将 `dist/cursor/commands/*.md` 复制到目标项目的 `.cursor/commands/` 即可作为斜杠命令使用。
-- **Skills**：按需使用 `npx skills add gawainx/antarx-dev-skills` 安装。
+- **与 Codex 同机共用提示**：若同机安装了 `codex`（写入 `~/.codex/skills/`），在 Cursor IDE 中关闭 `Settings > Rules, Skills, Subagents > Include Third-Party Plugins, Skills, and Other Configs` 即可阻断 Cursor 兼容扫描 `~/.codex/skills/`。
 
 ### 3. Codex（特殊场合兜底）
 
-Codex 没有原生 rules 机制，构建脚本会自动把三层内容“拍扁”成 Codex 原生支持的 `AGENTS.md` + `skills/` 兼容层：
+Codex 没有原生 rules 机制，构建脚本会自动将三层内容拍扁为 Codex 原生支持的 `AGENTS.md` + `skills/` 兼容层，并通过 `ax-harness codex` 写入 `~/.codex/`：
 
-- **全局 Rules → `~/.codex/AGENTS.md`**：
-  ```bash
-  ./scripts/sync_to_local.sh --sync-agents
-  # 覆盖已有文件时加 --force-agents；Claude Code 用 --sync-claude
-  ```
-- **Commands + Scoped Rules + Skills → `dist/codex/skills/`**：所有命令（如 `$clarify`、`$design-plan`、`$merge-worktree`）和条件规则（如 `$rule-ui-layout`、`$rule-swiftui-settings`）都会自动包装成带 `agents/openai.yaml` 的 Codex 兼容技能。详见 [.codex/INSTALL.md](.codex/INSTALL.md)。
+- **全局 Rules**：`dist/codex/AGENTS.md` → `~/.codex/AGENTS.md`。
+- **完整兼容技能包**：`dist/codex/skills/` 包含原生 3 个技能、5 个显式命令封装（`$clarify`、`$design-plan`、`$merge-worktree` 等）与 4 个条件规则封装（`$rule-ui-layout`、`$rule-swiftui-settings` 等）。详见 [.codex/INSTALL.md](.codex/INSTALL.md)。
 
-## 同步与自检
+## 自检与自定义路径
 
 ```bash
-# 检查源码目录结构；按需附带 --check-antigravity-rules / --check-agents / --check-claude
-./scripts/doctor.sh
+ax-harness status
 ```
 
 目标路径默认规则与自定义覆盖方式见 [.env.example](.env.example)。
