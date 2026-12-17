@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# ax-harness: Self-bootstrapping unified installer for Antigravity, Cursor, and Codex harnesses.
+# ax-harness: Direct-link multi-harness manager for Antigravity, Cursor, and Codex.
+# No dist/ build directory: links directly to repository source and renders only
+# format-specific rule targets (Cursor .mdc, Codex AGENTS.md, Claude CLAUDE.md) on demand.
 
 AX_HARNESS_REPO="${AX_HARNESS_REPO:-https://github.com/gawainx/antarx-dev-skills.git}"
 AX_HARNESS_HOME="${AX_HARNESS_HOME:-$HOME/.local/share/antarx-dev-skills}"
+PLUGIN_NAME="antarx-dev-harness"
+MANAGED_MARKER="<!-- managed-by: antarx-dev-harness -->"
 
 resolve_script_dir() {
   local src="${BASH_SOURCE[0]}"
@@ -24,14 +28,14 @@ die()  { echo "[ax-harness][ERROR] $*" >&2; exit 1; }
 BIN_DIR="$(resolve_script_dir)"
 CANDIDATE_ROOT="$(cd "${BIN_DIR}/.." 2>/dev/null && pwd || true)"
 
-if [[ -n "$CANDIDATE_ROOT" && -d "${CANDIDATE_ROOT}/rules" && -f "${CANDIDATE_ROOT}/scripts/build-adapters.sh" ]]; then
+if [[ -n "$CANDIDATE_ROOT" && -f "${CANDIDATE_ROOT}/plugin.json" && -d "${CANDIDATE_ROOT}/rules" && -d "${CANDIDATE_ROOT}/skills" ]]; then
   REPO_ROOT="$CANDIDATE_ROOT"
 else
   REPO_ROOT="$AX_HARNESS_HOME"
 fi
 
 ensure_repo() {
-  if [[ -d "${REPO_ROOT}/rules" && -f "${REPO_ROOT}/scripts/build-adapters.sh" ]]; then
+  if [[ -f "${REPO_ROOT}/plugin.json" && -d "${REPO_ROOT}/rules" && -d "${REPO_ROOT}/skills" ]]; then
     return 0
   fi
   command -v git >/dev/null 2>&1 || die "未检测到 git，无法自动拉取仓库。"
@@ -42,13 +46,11 @@ ensure_repo() {
 
 DRY_RUN=0
 FORCE=0
-WITH_SCOPED_RULES=0
 NO_AGENTS=0
 PROJECT_DIR=""
 
 # Configurable paths (can be overridden via .env or env vars)
 ANTIGRAVITY_CONFIG_DIR="${ANTIGRAVITY_CONFIG_DIR:-}"
-ANTIGRAVITY_RULES_DIR="${ANTIGRAVITY_RULES_DIR:-}"
 CURSOR_CONFIG_DIR="${CURSOR_CONFIG_DIR:-}"
 CODEX_CONFIG_DIR="${CODEX_CONFIG_DIR:-}"
 CODEX_AGENTS_FILE="${CODEX_AGENTS_FILE:-}"
@@ -64,7 +66,7 @@ load_config() {
     key="${line%%=*}"
     value="${line#*=}"
     case "$key" in
-      ANTIGRAVITY_CONFIG_DIR|ANTIGRAVITY_RULES_DIR|CURSOR_CONFIG_DIR|CODEX_CONFIG_DIR|CODEX_AGENTS_FILE|CLAUDE_AGENTS_FILE)
+      ANTIGRAVITY_CONFIG_DIR|CURSOR_CONFIG_DIR|CODEX_CONFIG_DIR|CODEX_AGENTS_FILE|CLAUDE_AGENTS_FILE)
         if [[ -z "${!key:-}" ]]; then
           printf -v "$key" '%s' "$value"
         fi
@@ -78,40 +80,37 @@ SKIPPED_CONFLICTS=0
 usage() {
   cat <<'EOF'
 用法:
-  ax-harness install [目标...] [选项]     安装指定目标（默认不传目标时安装三端: agy cursor codex）
+  ax-harness install [目标...] [选项]     安装/同步指定目标（别名: sync；默认三端: agy cursor codex）
   ax-harness agy [选项]                   快捷安装：仅安装 Antigravity
   ax-harness cursor [选项]                快捷安装：仅安装 Cursor
   ax-harness codex [选项]                 快捷安装：仅安装 Codex
   ax-harness claude [选项]                快捷安装：仅安装 Claude Code (CLAUDE.md)
-  ax-harness update [选项]                拉取仓库最新更新并重新构建三端适配产物（别名: upgrade）
-  ax-harness uninstall [目标...] [选项]   卸载由本仓库管理的软链（默认三端，绝不删除非本仓库文件）
-  ax-harness status [目标...] [选项]      检查三端安装状态（别名: doctor）
-  ax-harness build                        仅构建 dist/ 适配产物，不安装到本机
+  ax-harness update [选项]                拉取仓库最新更新（别名: upgrade）
+  ax-harness uninstall [目标...] [选项]   卸载由本仓库管理的软链与托管文件（绝不删除非本仓库文件）
+  ax-harness status [目标...] [选项]      检查仓库结构、三端状态与 AGY 强制扫描告警（别名: doctor）
 
 可选目标:
-  agy | antigravity    原生 trigger 规则 + 统一 skills（含 3 个核心技能与 5 个斜杠命令）；
-                       传 --project 时仅安装项目级规则到 <目录>/.agents/rules/
-  cursor               .mdc 规则 + commands + 3 个原生核心 skills（默认 ~/.cursor/，传 --project 装到项目 .cursor/）
-  codex                AGENTS.md + 全部兼容 skills（含命令和条件规则封装）
-  claude               CLAUDE.md（由 rules/global 自动拼接）
+  agy | antigravity    单入口 Plugin 软链 ~/.gemini/config/plugins/antarx-dev-harness -> <repo>；
+                       传 --project 时仅将 rules/*.md 软链到 <目录>/.agents/rules/
+  cursor               skills/ 直连 <repo>/skills/ + rules/*.md 按需渲染为 .mdc（默认 ~/.cursor/，传 --project 装到项目 .cursor/）
+  codex                skills/ 直连 <repo>/skills/ + always_on 规则拼接至 ~/.codex/AGENTS.md
+  claude               always_on 规则拼接至 ~/.claude/CLAUDE.md
   all                  等价于 agy cursor codex
 
 常用选项:
   -n, --dry-run            仅预览将要执行的操作，不改动磁盘
   -f, --force              覆盖已存在且非本仓库管理的同名文件/软链
   -p, --project <目录>     指向指定项目目录（Cursor 写入 .cursor/；Antigravity 仅写入 .agents/rules/）
-      --with-scoped-rules  Antigravity 同时安装 rules/scoped/*.md（已转为 trigger: glob / model_decision）
-      --no-agents          Codex 仅安装 skills，不触碰 AGENTS.md
+      --no-agents          Codex 仅同步 skills，不触碰 AGENTS.md
   -h, --help               显示本帮助信息
 
 示例:
   ax-harness install --dry-run
   ax-harness install
   ax-harness agy
-  ax-harness agy --project ~/code/my-app --with-scoped-rules
+  ax-harness agy --project ~/code/my-app
   ax-harness cursor --project ~/code/my-app
   ax-harness codex --no-agents
-  ax-harness update
   ax-harness status
   ax-harness uninstall agy
 EOF
@@ -125,22 +124,24 @@ run_cmd() {
   fi
 }
 
-canonical_link_target() {
+is_managed_symlink() {
   local target="$1"
-  python3 - "$target" <<'PY'
+  [[ -L "$target" ]] || return 1
+  python3 - "$target" "$REPO_ROOT" <<'PY'
 import os, sys
-p = sys.argv[1]
-if os.path.islink(p):
-    print(os.path.realpath(p))
+target, repo_root = sys.argv[1], os.path.realpath(sys.argv[2])
+raw = os.readlink(target)
+resolved = os.path.realpath(target) if os.path.exists(target) else os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(target)), raw))
+# Match either exact repo root (for plugin symlink) or any child under repo root (including dangling symlinks)
+ok = (resolved == repo_root) or resolved.startswith(repo_root + os.sep) or (raw == repo_root) or raw.startswith(repo_root + os.sep)
+sys.exit(0 if ok else 1)
 PY
 }
 
-is_managed_by_repo() {
+is_managed_file() {
   local target="$1"
-  [[ -L "$target" ]] || return 1
-  local resolved
-  resolved="$(canonical_link_target "$target")"
-  [[ -n "$resolved" && ( "$resolved" == "$REPO_ROOT"/* ) ]]
+  [[ -f "$target" && ! -L "$target" ]] || return 1
+  grep -Fq "$MANAGED_MARKER" "$target" 2>/dev/null
 }
 
 link_entry() {
@@ -152,15 +153,18 @@ link_entry() {
   fi
 
   if [[ -e "$target" || -L "$target" ]]; then
-    if [[ "$FORCE" -ne 1 ]]; then
-      warn "[SKIP] ${label} 已存在且非本仓库链接: ${target}（加 --force 可覆盖）"
+    if is_managed_symlink "$target"; then
+      run_cmd rm -f "$target"
+    elif [[ "$FORCE" -ne 1 ]]; then
+      warn "[SKIP] ${label} 已存在且非本仓库管理: ${target}（加 --force 可覆盖）"
       SKIPPED_CONFLICTS=$((SKIPPED_CONFLICTS + 1))
       return 0
-    fi
-    if [[ -d "$target" && ! -L "$target" ]]; then
-      run_cmd rm -rf "$target"
     else
-      run_cmd rm -f "$target"
+      if [[ -d "$target" && ! -L "$target" ]]; then
+        run_cmd rm -rf "$target"
+      else
+        run_cmd rm -f "$target"
+      fi
     fi
   fi
 
@@ -174,7 +178,7 @@ unlink_entry() {
   if [[ ! -e "$target" && ! -L "$target" ]]; then
     return 0
   fi
-  if is_managed_by_repo "$target"; then
+  if is_managed_symlink "$target" || is_managed_file "$target"; then
     run_cmd rm -f "$target"
     log "[DEL]  已移除 $label: $target"
   else
@@ -182,7 +186,30 @@ unlink_entry() {
   fi
 }
 
-check_entry() {
+prune_managed_symlinks() {
+  local dir="$1" label_prefix="$2"
+  shift 2
+  [[ -d "$dir" ]] || return 0
+  local entry base expected keep
+  for entry in "${dir}"/*; do
+    [[ -e "$entry" || -L "$entry" ]] || continue
+    is_managed_symlink "$entry" || continue
+    base="$(basename "$entry")"
+    keep=0
+    for expected in "$@"; do
+      if [[ "$base" == "$expected" ]]; then
+        keep=1
+        break
+      fi
+    done
+    if [[ "$keep" -eq 0 ]]; then
+      run_cmd rm -f "$entry"
+      log "[PRUNE] 已清理孤儿软链 ${label_prefix}/${base}: $entry"
+    fi
+  done
+}
+
+check_link_entry() {
   local src="$1" target="$2" label="$3"
   if [[ -L "$target" && "$target" -ef "$src" ]]; then
     echo "  [PASS] $label -> $target"
@@ -193,15 +220,6 @@ check_entry() {
   fi
 }
 
-ensure_built() {
-  local build_script="${REPO_ROOT}/scripts/build-adapters.sh"
-  if [[ "$DRY_RUN" -eq 1 && -d "${REPO_ROOT}/dist" ]]; then
-    echo "[dry-run] ${build_script}"
-    return 0
-  fi
-  "$build_script"
-}
-
 cursor_base_dir() {
   if [[ -n "$PROJECT_DIR" ]]; then
     printf '%s/.cursor' "${PROJECT_DIR%/}"
@@ -210,10 +228,239 @@ cursor_base_dir() {
   fi
 }
 
+render_cursor_rules() {
+  local target_dir="$1"
+  local mode="$2" # apply | status
+  python3 - "$REPO_ROOT" "$target_dir" "$mode" "$DRY_RUN" "$FORCE" "$MANAGED_MARKER" <<'PY'
+import os
+import re
+import sys
+from pathlib import Path
+
+repo_root = Path(sys.argv[1])
+target_dir = Path(sys.argv[2])
+mode = sys.argv[3]
+dry_run = sys.argv[4] == "1"
+force = sys.argv[5] == "1"
+marker = sys.argv[6]
+
+def split_frontmatter(text: str):
+    m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
+    if not m:
+        return {}, text
+    raw_fm, body = m.group(1), m.group(2).lstrip("\n")
+    meta = {}
+    current_key = None
+    for line in raw_fm.splitlines():
+        if not line.strip():
+            continue
+        if re.match(r"^\s*-\s+", line) and current_key:
+            val = re.sub(r"^\s*-\s+", "", line).strip().strip('"').strip("'")
+            meta.setdefault(current_key, []).append(val)
+        elif ":" in line:
+            k, v = line.split(":", 1)
+            k = k.strip()
+            v = v.strip()
+            if not v:
+                current_key = k
+                meta[k] = []
+            else:
+                current_key = None
+                meta[k] = v.strip('"').strip("'")
+    return meta, body
+
+def render_mdc(rf: Path) -> str:
+    meta, body = split_frontmatter(rf.read_text(encoding="utf-8"))
+    trigger = str(meta.get("trigger", "")).lower()
+    always_apply = "true" if trigger == "always_on" or str(meta.get("alwaysApply", "false")).lower() == "true" else "false"
+    fm = ["---"]
+    if "description" in meta and meta["description"]:
+        desc = meta["description"].replace('"', '\\"')
+        fm.append(f'description: "{desc}"')
+    if "globs" in meta and meta["globs"]:
+        globs_val = meta["globs"]
+        if isinstance(globs_val, list):
+            fm.append(f'globs: {", ".join(globs_val)}')
+        else:
+            fm.append(f"globs: {globs_val}")
+    fm.append(f"alwaysApply: {always_apply}")
+    fm.append("---")
+    return "\n".join(fm) + "\n\n" + marker + "\n\n" + body.rstrip() + "\n"
+
+rule_files = sorted((repo_root / "rules").glob("*.md"))
+expected_names = set()
+conflicts = 0
+
+for rf in rule_files:
+    name = f"{rf.stem}.mdc"
+    expected_names.add(name)
+    out_path = target_dir / name
+    content = render_mdc(rf)
+
+    if mode == "status":
+        if out_path.is_file() and not out_path.is_symlink():
+            cur = out_path.read_text(encoding="utf-8", errors="ignore")
+            if cur == content:
+                print(f"  [PASS] rule/{name} -> {out_path}")
+            elif marker in cur:
+                print(f"  [STALE] rule/{name} 需要同步（运行 ax-harness cursor）: {out_path}")
+            else:
+                print(f"  [DIFF] rule/{name} 存在但非本仓库管理: {out_path}")
+        elif out_path.exists() or out_path.is_symlink():
+            print(f"  [DIFF] rule/{name} 为旧软链或非普通文件（运行 ax-harness cursor 刷新）: {out_path}")
+        else:
+            print(f"  [MISS] rule/{name} 未安装: {out_path}")
+        continue
+
+    # mode == "apply"
+    if out_path.is_symlink():
+        raw = os.readlink(out_path)
+        repo_real = os.path.realpath(repo_root)
+        is_repo_link = raw.startswith(repo_real + os.sep) or raw.startswith(str(repo_root) + os.sep)
+        if not is_repo_link and not force:
+            print(f"[ax-harness][WARN] [SKIP] cursor/rule/{name} 已存在且非本仓库管理: {out_path}（加 --force 可覆盖）", file=sys.stderr)
+            conflicts += 1
+            continue
+        if dry_run:
+            print(f"[dry-run] rm -f {out_path}")
+        else:
+            out_path.unlink()
+    elif out_path.exists():
+        cur = out_path.read_text(encoding="utf-8", errors="ignore") if out_path.is_file() else ""
+        if cur == content:
+            print(f"[ax-harness] [OK]   cursor/rule/{name} 已最新: {out_path}")
+            continue
+        if marker not in cur and not force:
+            print(f"[ax-harness][WARN] [SKIP] cursor/rule/{name} 已存在且非本仓库管理: {out_path}（加 --force 可覆盖）", file=sys.stderr)
+            conflicts += 1
+            continue
+
+    if dry_run:
+        print(f"[dry-run] write {out_path} (rendered from {rf})")
+    else:
+        target_dir.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(content, encoding="utf-8")
+    print(f"[ax-harness] [SYNC] cursor/rule/{name} -> {out_path}")
+
+# Prune obsolete managed .mdc files in target_dir
+if mode == "apply" and target_dir.is_dir():
+    for existing in sorted(target_dir.glob("*.mdc")):
+        if existing.name in expected_names:
+            continue
+        if existing.is_file() and not existing.is_symlink():
+            cur = existing.read_text(encoding="utf-8", errors="ignore")
+            if marker in cur:
+                if dry_run:
+                    print(f"[dry-run] rm -f {existing}")
+                else:
+                    existing.unlink()
+                print(f"[ax-harness] [PRUNE] 已清理过时托管规则 cursor/rule/{existing.name}: {existing}")
+
+sys.exit(10 if conflicts > 0 else 0)
+PY
+}
+
+render_flat_agents_md() {
+  local target_file="$1"
+  local label="$2"
+  local mode="$3" # apply | status
+  python3 - "$REPO_ROOT" "$target_file" "$label" "$mode" "$DRY_RUN" "$FORCE" "$MANAGED_MARKER" <<'PY'
+import os
+import re
+import sys
+from pathlib import Path
+
+repo_root = Path(sys.argv[1])
+target_file = Path(sys.argv[2])
+label = sys.argv[3]
+mode = sys.argv[4]
+dry_run = sys.argv[5] == "1"
+force = sys.argv[6] == "1"
+marker = sys.argv[7]
+
+def split_frontmatter(text: str):
+    m = re.match(r"^---\n(.*?)\n---\n?(.*)$", text, re.S)
+    if not m:
+        return {}, text
+    raw_fm, body = m.group(1), m.group(2).lstrip("\n")
+    meta = {}
+    for line in raw_fm.splitlines():
+        if ":" in line and not line.lstrip().startswith("-"):
+            k, v = line.split(":", 1)
+            meta[k.strip()] = v.strip().strip('"').strip("'")
+    return meta, body
+
+sections = [marker, "", "# 全局约束", ""]
+for rf in sorted((repo_root / "rules").glob("*.md")):
+    meta, body = split_frontmatter(rf.read_text(encoding="utf-8"))
+    if str(meta.get("trigger", "")).lower() != "always_on":
+        continue
+    demoted = []
+    in_code = False
+    for line in body.splitlines():
+        if line.strip().startswith("```"):
+            in_code = not in_code
+        if not in_code and re.match(r"^#{1,5}\s+", line):
+            line = "#" + line
+        demoted.append(line)
+    sections.append("\n".join(demoted).strip())
+    sections.append("")
+
+content = "\n".join(sections).rstrip() + "\n"
+
+if mode == "status":
+    if target_file.is_file() and not target_file.is_symlink():
+        cur = target_file.read_text(encoding="utf-8", errors="ignore")
+        if cur == content:
+            print(f"  [PASS] {label} -> {target_file}")
+        elif marker in cur:
+            print(f"  [STALE] {label} 需要同步: {target_file}")
+        else:
+            print(f"  [DIFF] {label} 存在但非本仓库管理: {target_file}")
+    elif target_file.exists() or target_file.is_symlink():
+        print(f"  [DIFF] {label} 为旧软链或非普通文件: {target_file}")
+    else:
+        print(f"  [MISS] {label} 未安装: {target_file}")
+    sys.exit(0)
+
+if target_file.is_symlink():
+    raw = os.readlink(target_file)
+    repo_real = os.path.realpath(repo_root)
+    is_repo_link = raw.startswith(repo_real + os.sep) or raw.startswith(str(repo_root) + os.sep)
+    if not is_repo_link and not force:
+        print(f"[ax-harness][WARN] [SKIP] {label} 已存在且非本仓库管理: {target_file}（加 --force 可覆盖）", file=sys.stderr)
+        sys.exit(10)
+    if dry_run:
+        print(f"[dry-run] rm -f {target_file}")
+    else:
+        target_file.unlink()
+elif target_file.exists():
+    cur = target_file.read_text(encoding="utf-8", errors="ignore") if target_file.is_file() else ""
+    if cur == content:
+        print(f"[ax-harness] [OK]   {label} 已最新: {target_file}")
+        sys.exit(0)
+    if marker not in cur and not force:
+        print(f"[ax-harness][WARN] [SKIP] {label} 已存在且非本仓库管理: {target_file}（加 --force 可覆盖）", file=sys.stderr)
+        sys.exit(10)
+
+if dry_run:
+    print(f"[dry-run] write {target_file} (rendered from rules/*.md trigger=always_on)")
+else:
+    target_file.parent.mkdir(parents=True, exist_ok=True)
+    target_file.write_text(content, encoding="utf-8")
+print(f"[ax-harness] [SYNC] {label} -> {target_file}")
+PY
+}
+
 check_repo_layout() {
   echo "[Repo] ${REPO_ROOT}"
+  if [[ -f "${REPO_ROOT}/plugin.json" ]]; then
+    echo "  [PASS] plugin manifest exists: plugin.json"
+  else
+    echo "  [FAIL] missing plugin manifest: plugin.json" >&2
+  fi
   local d
-  for d in rules/global rules/scoped commands skills; do
+  for d in rules skills; do
     if [[ -d "${REPO_ROOT}/${d}" ]]; then
       echo "  [PASS] source directory exists: ${d}"
     else
@@ -225,7 +472,6 @@ check_repo_layout() {
 audit_agy_forced_paths() {
   local scan_dir="${PROJECT_DIR:-$PWD}"
   python3 - "$REPO_ROOT" "$scan_dir" "$HOME" <<'PY'
-import os
 import sys
 from pathlib import Path
 
@@ -233,19 +479,19 @@ repo_root = Path(sys.argv[1])
 scan_dir = Path(sys.argv[2]).resolve()
 home = Path(sys.argv[3]).resolve()
 
-# 1. Check ~/.agents/skills/ overlap with repo-managed AGY skills
+# 1. Check ~/.agents/skills/ overlap with repo skills
 global_agents_skills = home / ".agents" / "skills"
-dist_agy_skills = repo_root / "dist" / "antigravity" / "skills"
+repo_skills_dir = repo_root / "skills"
 repo_skill_names = set()
-if dist_agy_skills.is_dir():
-    repo_skill_names = {p.name for p in dist_agy_skills.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
+if repo_skills_dir.is_dir():
+    repo_skill_names = {p.name for p in repo_skills_dir.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()}
 
 if global_agents_skills.is_dir():
     entries = sorted([p.name for p in global_agents_skills.iterdir() if p.is_dir() and (p / "SKILL.md").is_file()])
     overlaps = sorted(repo_skill_names.intersection(entries))
     if overlaps:
         print(
-            f"  [WARN] ~/.agents/skills/ 存在与本仓库同名的 skill（Antigravity 会强制扫描该目录，虽由 ~/.gemini/config/skills/ 优先覆盖，建议避免重复维护）: {', '.join(overlaps)}"
+            f"  [WARN] ~/.agents/skills/ 存在与本仓库同名的 skill（Antigravity 会强制扫描该目录，建议避免重复维护）: {', '.join(overlaps)}"
         )
     elif entries:
         print(
@@ -263,9 +509,8 @@ while True:
         break
     cur = cur.parent
 
-dot_names = (".agent", ".agents", "_agent", "_agents")
 for base in roots_to_check:
-    for dn in dot_names:
+    for dn in (".agent", ".agents", "_agent", "_agents"):
         cand = base / dn
         if not cand.is_dir():
             continue
@@ -283,40 +528,27 @@ for base in roots_to_check:
 PY
 }
 
-# --- Install handlers ---
+# --- Install / Sync handlers ---
 
 install_agy() {
   if [[ -n "$PROJECT_DIR" ]]; then
     local proj_rules="${PROJECT_DIR%/}/.agents/rules"
     log "=== 安装 Antigravity 项目级规则 (${proj_rules}) ==="
-    for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
-      link_entry "$rf" "${proj_rules}/$(basename "$rf")" "agy/project-rule/$(basename "$rf")"
+    local expected=()
+    for rf in "${REPO_ROOT}"/rules/*.md; do
+      local base
+      base="$(basename "$rf")"
+      expected+=("$base")
+      link_entry "$rf" "${proj_rules}/${base}" "agy/project-rule/${base}"
     done
-    if [[ "$WITH_SCOPED_RULES" -eq 1 ]]; then
-      for rf in "${REPO_ROOT}"/dist/antigravity/scoped-rules/*.md; do
-        link_entry "$rf" "${proj_rules}/$(basename "$rf")" "agy/project-scoped-rule/$(basename "$rf")"
-      done
-    fi
-    log "[INFO] 为避免与 Cursor 共享 .agents/skills/ 产生斜杠命令冲突，项目级不写入 .agents/skills/；工作流技能由全局 ~/.gemini/config/skills/ 提供。"
+    prune_managed_symlinks "$proj_rules" "agy/project-rule" "${expected[@]}"
+    log "[INFO] 为避免与 Cursor 共享 .agents/skills/ 产生冲突，项目级仅链接 .agents/rules/；技能由全局 Plugin 提供。"
     audit_agy_forced_paths
     return 0
   fi
 
-  log "=== 安装 Antigravity (${AGY_DIR}) ==="
-  for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
-    link_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "agy/rule/$(basename "$rf")"
-  done
-  if [[ "$WITH_SCOPED_RULES" -eq 1 ]]; then
-    for rf in "${REPO_ROOT}"/dist/antigravity/scoped-rules/*.md; do
-      link_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "agy/scoped-rule/$(basename "$rf")"
-    done
-  fi
-  for sd in "${REPO_ROOT}"/dist/antigravity/skills/*/; do
-    [[ -f "${sd}SKILL.md" ]] || continue
-    local name
-    name="$(basename "$sd")"
-    link_entry "${sd%/}" "${AGY_SKILLS_DIR}/${name}" "agy/skill/${name}"
-  done
+  log "=== 安装 Antigravity Plugin (${AGY_PLUGIN_TARGET}) ==="
+  link_entry "$REPO_ROOT" "$AGY_PLUGIN_TARGET" "agy/plugin/${PLUGIN_NAME}"
   audit_agy_forced_paths
 }
 
@@ -324,38 +556,59 @@ install_cursor() {
   local base
   base="$(cursor_base_dir)"
   log "=== 安装 Cursor (${base}) ==="
-  for rf in "${REPO_ROOT}"/dist/cursor/rules/*.mdc; do
-    link_entry "$rf" "${base}/rules/$(basename "$rf")" "cursor/rule/$(basename "$rf")"
-  done
-  for cf in "${REPO_ROOT}"/dist/cursor/commands/*.md; do
-    link_entry "$cf" "${base}/commands/$(basename "$cf")" "cursor/cmd/$(basename "$cf")"
-  done
-  for sd in "${REPO_ROOT}"/dist/cursor/skills/*/; do
+  local rc=0
+  render_cursor_rules "${base}/rules" "apply" || rc=$?
+  if [[ "$rc" -eq 10 ]]; then
+    SKIPPED_CONFLICTS=$((SKIPPED_CONFLICTS + 1))
+  elif [[ "$rc" -ne 0 ]]; then
+    exit "$rc"
+  fi
+
+  local expected_skills=()
+  for sd in "${REPO_ROOT}"/skills/*/; do
     [[ -f "${sd}SKILL.md" ]] || continue
     local name
     name="$(basename "$sd")"
+    expected_skills+=("$name")
     link_entry "${sd%/}" "${base}/skills/${name}" "cursor/skill/${name}"
   done
+  prune_managed_symlinks "${base}/skills" "cursor/skill" "${expected_skills[@]}"
 }
 
 install_codex() {
-  log "=== 安装 Codex ==="
+  log "=== 安装 Codex (${CODEX_DIR}) ==="
   if [[ "$NO_AGENTS" -eq 0 ]]; then
-    link_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CODEX_AGENTS_TARGET" "codex/AGENTS.md"
+    local rc=0
+    render_flat_agents_md "$CODEX_AGENTS_TARGET" "codex/AGENTS.md" "apply" || rc=$?
+    if [[ "$rc" -eq 10 ]]; then
+      SKIPPED_CONFLICTS=$((SKIPPED_CONFLICTS + 1))
+    elif [[ "$rc" -ne 0 ]]; then
+      exit "$rc"
+    fi
   else
     log "[SKIP] 按 --no-agents 跳过 AGENTS.md"
   fi
-  for sd in "${REPO_ROOT}"/dist/codex/skills/*/; do
+
+  local expected_skills=()
+  for sd in "${REPO_ROOT}"/skills/*/; do
     [[ -f "${sd}SKILL.md" ]] || continue
     local name
     name="$(basename "$sd")"
+    expected_skills+=("$name")
     link_entry "${sd%/}" "${CODEX_SKILLS_DIR}/${name}" "codex/skill/${name}"
   done
+  prune_managed_symlinks "$CODEX_SKILLS_DIR" "codex/skill" "${expected_skills[@]}"
 }
 
 install_claude() {
-  log "=== 安装 Claude Code ==="
-  link_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CLAUDE_AGENTS_TARGET" "claude/CLAUDE.md"
+  log "=== 安装 Claude Code (${CLAUDE_AGENTS_TARGET}) ==="
+  local rc=0
+  render_flat_agents_md "$CLAUDE_AGENTS_TARGET" "claude/CLAUDE.md" "apply" || rc=$?
+  if [[ "$rc" -eq 10 ]]; then
+    SKIPPED_CONFLICTS=$((SKIPPED_CONFLICTS + 1))
+  elif [[ "$rc" -ne 0 ]]; then
+    exit "$rc"
+  fi
 }
 
 # --- Uninstall handlers ---
@@ -364,48 +617,56 @@ uninstall_agy() {
   if [[ -n "$PROJECT_DIR" ]]; then
     local proj_rules="${PROJECT_DIR%/}/.agents/rules"
     log "=== 卸载 Antigravity 项目级规则 (${proj_rules}) ==="
-    for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
-      unlink_entry "${proj_rules}/$(basename "$rf")" "agy/project-rule/$(basename "$rf")"
-    done
+    if [[ -d "$proj_rules" ]]; then
+      for entry in "${proj_rules}"/*; do
+        [[ -e "$entry" || -L "$entry" ]] || continue
+        if is_managed_symlink "$entry"; then
+          unlink_entry "$entry" "agy/project-rule/$(basename "$entry")"
+        fi
+      done
+    fi
     return 0
   fi
 
   log "=== 卸载 Antigravity (${AGY_DIR}) ==="
-  for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
-    unlink_entry "${AGY_RULES_DIR}/$(basename "$rf")" "agy/rule/$(basename "$rf")"
-  done
-  # Clean up legacy managed symlinks under ~/.gemini/config/commands/ if present
-  if [[ -d "$AGY_COMMANDS_DIR" ]]; then
-    for cf in "${REPO_ROOT}"/commands/*.md; do
-      unlink_entry "${AGY_COMMANDS_DIR}/$(basename "$cf")" "agy/legacy-cmd/$(basename "$cf")"
-    done
-  fi
-  if [[ -d "$AGY_SKILLS_DIR" ]]; then
-    for entry in "${AGY_SKILLS_DIR}"/*; do
+  unlink_entry "$AGY_PLUGIN_TARGET" "agy/plugin/${PLUGIN_NAME}"
+  # Clean up legacy scatter symlinks if installed by earlier versions
+  local legacy_dir
+  for legacy_dir in "${AGY_DIR}/rules" "${AGY_DIR}/commands" "${AGY_DIR}/skills"; do
+    [[ -d "$legacy_dir" ]] || continue
+    for entry in "${legacy_dir}"/*; do
       [[ -e "$entry" || -L "$entry" ]] || continue
-      if is_managed_by_repo "$entry"; then
-        unlink_entry "$entry" "agy/skill/$(basename "$entry")"
+      if is_managed_symlink "$entry"; then
+        unlink_entry "$entry" "agy/legacy/$(basename "$legacy_dir")/$(basename "$entry")"
       fi
     done
-  fi
+  done
 }
 
 uninstall_cursor() {
   local base
   base="$(cursor_base_dir)"
   log "=== 卸载 Cursor (${base}) ==="
-  for rf in "${REPO_ROOT}"/rules/global/*.md "${REPO_ROOT}"/rules/scoped/*.md; do
-    local stem
-    stem="$(basename "$rf" .md)"
-    unlink_entry "${base}/rules/${stem}.mdc" "cursor/rule/${stem}.mdc"
-  done
-  for cf in "${REPO_ROOT}"/commands/*.md; do
-    unlink_entry "${base}/commands/$(basename "$cf")" "cursor/cmd/$(basename "$cf")"
-  done
+  if [[ -d "${base}/rules" ]]; then
+    for entry in "${base}/rules"/*.mdc; do
+      [[ -e "$entry" || -L "$entry" ]] || continue
+      if is_managed_symlink "$entry" || is_managed_file "$entry"; then
+        unlink_entry "$entry" "cursor/rule/$(basename "$entry")"
+      fi
+    done
+  fi
+  if [[ -d "${base}/commands" ]]; then
+    for entry in "${base}/commands"/*; do
+      [[ -e "$entry" || -L "$entry" ]] || continue
+      if is_managed_symlink "$entry"; then
+        unlink_entry "$entry" "cursor/legacy-cmd/$(basename "$entry")"
+      fi
+    done
+  fi
   if [[ -d "${base}/skills" ]]; then
     for entry in "${base}/skills"/*; do
       [[ -e "$entry" || -L "$entry" ]] || continue
-      if is_managed_by_repo "$entry"; then
+      if is_managed_symlink "$entry"; then
         unlink_entry "$entry" "cursor/skill/$(basename "$entry")"
       fi
     done
@@ -413,14 +674,14 @@ uninstall_cursor() {
 }
 
 uninstall_codex() {
-  log "=== 卸载 Codex ==="
+  log "=== 卸载 Codex (${CODEX_DIR}) ==="
   if [[ "$NO_AGENTS" -eq 0 ]]; then
     unlink_entry "$CODEX_AGENTS_TARGET" "codex/AGENTS.md"
   fi
   if [[ -d "$CODEX_SKILLS_DIR" ]]; then
     for entry in "${CODEX_SKILLS_DIR}"/*; do
       [[ -e "$entry" || -L "$entry" ]] || continue
-      if is_managed_by_repo "$entry"; then
+      if is_managed_symlink "$entry"; then
         unlink_entry "$entry" "codex/skill/$(basename "$entry")"
       fi
     done
@@ -428,7 +689,7 @@ uninstall_codex() {
 }
 
 uninstall_claude() {
-  log "=== 卸载 Claude Code ==="
+  log "=== 卸载 Claude Code (${CLAUDE_AGENTS_TARGET}) ==="
   unlink_entry "$CLAUDE_AGENTS_TARGET" "claude/CLAUDE.md"
 }
 
@@ -438,32 +699,15 @@ status_agy() {
   if [[ -n "$PROJECT_DIR" ]]; then
     local proj_rules="${PROJECT_DIR%/}/.agents/rules"
     echo "[Antigravity Project] ${proj_rules}"
-    if [[ ! -d "${REPO_ROOT}/dist/antigravity" ]]; then
-      echo "  [WARN] dist/antigravity 尚未构建，请先运行 ax-harness build"
-    else
-      for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
-        check_entry "$rf" "${proj_rules}/$(basename "$rf")" "project-rule/$(basename "$rf")"
-      done
-    fi
+    for rf in "${REPO_ROOT}"/rules/*.md; do
+      check_link_entry "$rf" "${proj_rules}/$(basename "$rf")" "project-rule/$(basename "$rf")"
+    done
     audit_agy_forced_paths
     return 0
   fi
 
   echo "[Antigravity] ${AGY_DIR}"
-  if [[ ! -d "${REPO_ROOT}/dist/antigravity" ]]; then
-    echo "  [WARN] dist/antigravity 尚未构建，请先运行 ax-harness build"
-    audit_agy_forced_paths
-    return 0
-  fi
-  for rf in "${REPO_ROOT}"/dist/antigravity/rules/*.md; do
-    check_entry "$rf" "${AGY_RULES_DIR}/$(basename "$rf")" "rule/$(basename "$rf")"
-  done
-  for sd in "${REPO_ROOT}"/dist/antigravity/skills/*/; do
-    [[ -f "${sd}SKILL.md" ]] || continue
-    local name
-    name="$(basename "$sd")"
-    check_entry "${sd%/}" "${AGY_SKILLS_DIR}/${name}" "skill/${name}"
-  done
+  check_link_entry "$REPO_ROOT" "$AGY_PLUGIN_TARGET" "plugin/${PLUGIN_NAME}"
   audit_agy_forced_paths
 }
 
@@ -471,42 +715,29 @@ status_cursor() {
   local base
   base="$(cursor_base_dir)"
   echo "[Cursor] ${base}"
-  if [[ ! -d "${REPO_ROOT}/dist/cursor" ]]; then
-    echo "  [WARN] dist/cursor 尚未构建，请先运行 ax-harness build"
-    return
-  fi
-  for rf in "${REPO_ROOT}"/dist/cursor/rules/*.mdc; do
-    check_entry "$rf" "${base}/rules/$(basename "$rf")" "rule/$(basename "$rf")"
-  done
-  for cf in "${REPO_ROOT}"/dist/cursor/commands/*.md; do
-    check_entry "$cf" "${base}/commands/$(basename "$cf")" "cmd/$(basename "$cf")"
-  done
-  for sd in "${REPO_ROOT}"/dist/cursor/skills/*/; do
+  render_cursor_rules "${base}/rules" "status"
+  for sd in "${REPO_ROOT}"/skills/*/; do
     [[ -f "${sd}SKILL.md" ]] || continue
     local name
     name="$(basename "$sd")"
-    check_entry "${sd%/}" "${base}/skills/${name}" "skill/${name}"
+    check_link_entry "${sd%/}" "${base}/skills/${name}" "skill/${name}"
   done
 }
 
 status_codex() {
   echo "[Codex] ${CODEX_DIR}"
-  if [[ ! -d "${REPO_ROOT}/dist/codex" ]]; then
-    echo "  [WARN] dist/codex 尚未构建，请先运行 ax-harness build"
-    return
-  fi
-  check_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CODEX_AGENTS_TARGET" "AGENTS.md"
-  for sd in "${REPO_ROOT}"/dist/codex/skills/*/; do
+  render_flat_agents_md "$CODEX_AGENTS_TARGET" "AGENTS.md" "status"
+  for sd in "${REPO_ROOT}"/skills/*/; do
     [[ -f "${sd}SKILL.md" ]] || continue
     local name
     name="$(basename "$sd")"
-    check_entry "${sd%/}" "${CODEX_SKILLS_DIR}/${name}" "skill/${name}"
+    check_link_entry "${sd%/}" "${CODEX_SKILLS_DIR}/${name}" "skill/${name}"
   done
 }
 
 status_claude() {
   echo "[Claude Code] ${CLAUDE_AGENTS_TARGET}"
-  check_entry "${REPO_ROOT}/dist/codex/AGENTS.md" "$CLAUDE_AGENTS_TARGET" "CLAUDE.md"
+  render_flat_agents_md "$CLAUDE_AGENTS_TARGET" "CLAUDE.md" "status"
 }
 
 # --- Argument parsing ---
@@ -520,8 +751,9 @@ ACTION=""
 RAW_TARGETS=()
 
 case "$1" in
-  install|uninstall|status|doctor|build|update|upgrade)
+  install|sync|uninstall|status|doctor|update|upgrade)
     ACTION="$1"
+    [[ "$ACTION" == "sync" ]] && ACTION="install"
     [[ "$ACTION" == "doctor" ]] && ACTION="status"
     [[ "$ACTION" == "upgrade" ]] && ACTION="update"
     shift
@@ -544,7 +776,6 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     -n|--dry-run) DRY_RUN=1; shift ;;
     -f|--force) FORCE=1; shift ;;
-    --with-scoped-rules) WITH_SCOPED_RULES=1; shift ;;
     --no-agents) NO_AGENTS=1; shift ;;
     -p|--project)
       [[ $# -ge 2 ]] || { echo "--project 需要指定目录路径" >&2; exit 2; }
@@ -571,9 +802,7 @@ ensure_repo
 load_config
 
 AGY_DIR="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"
-AGY_RULES_DIR="${ANTIGRAVITY_RULES_DIR:-${AGY_DIR}/rules}"
-AGY_COMMANDS_DIR="${AGY_DIR}/commands"
-AGY_SKILLS_DIR="${AGY_DIR}/skills"
+AGY_PLUGIN_TARGET="${AGY_DIR}/plugins/${PLUGIN_NAME}"
 
 CURSOR_DIR="${CURSOR_CONFIG_DIR:-$HOME/.cursor}"
 CODEX_DIR="${CODEX_CONFIG_DIR:-$HOME/.codex}"
@@ -581,17 +810,11 @@ CODEX_AGENTS_TARGET="${CODEX_AGENTS_FILE:-${CODEX_DIR}/AGENTS.md}"
 CODEX_SKILLS_DIR="${CODEX_DIR}/skills"
 CLAUDE_AGENTS_TARGET="${CLAUDE_AGENTS_FILE:-$HOME/.claude/CLAUDE.md}"
 
-if [[ "$ACTION" == "build" ]]; then
-  "${REPO_ROOT}/scripts/build-adapters.sh"
-  exit 0
-fi
-
 if [[ "$ACTION" == "update" ]]; then
   [[ -d "${REPO_ROOT}/.git" ]] || die "当前目录不是 git 仓库: ${REPO_ROOT}"
   log "拉取最新代码 (${REPO_ROOT})..."
   run_cmd git -C "$REPO_ROOT" pull --ff-only
-  ensure_built
-  log "更新完成。已通过软链安装的规则、命令和技能已自动生效；如新增了文件，再执行一次 ax-harness install 补齐软链即可。"
+  log "更新完成。Antigravity Plugin 与 Cursor/Codex 已直连的 skills 自动生效；若新增或修改了 rules/*.md，可运行 ax-harness sync 刷新 Cursor .mdc 与 AGENTS.md。"
   exit 0
 fi
 
@@ -606,10 +829,6 @@ else
       *) TARGETS+=("$t") ;;
     esac
   done
-fi
-
-if [[ "$ACTION" == "install" ]]; then
-  ensure_built
 fi
 
 if [[ "$ACTION" == "status" ]]; then

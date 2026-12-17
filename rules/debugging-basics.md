@@ -1,6 +1,6 @@
 ---
+trigger: model_decision
 description: 排查 bug、测试失败、构建报错或异常行为时必须遵守的证据驱动排障铁律。
-alwaysApply: false
 ---
 
 # 系统化排障纪律

@@ -1,6 +1,7 @@
 ---
 name: design-plan
 description: 需求澄清完成后，在同一份需求文档的对应章节里编写设计文档或开发计划。优先通过 DEVONthink 技能保存，未启用 MCP 时写到项目根目录 docs/。
+disable-model-invocation: true
 ---
 
 # 设计文档与开发计划编写
@@ -93,5 +94,5 @@ description: 需求澄清完成后，在同一份需求文档的对应章节里�
 
 ## 参考资料
 
-- 框架清单见 `templates/design-plan/framework.md`。
-- 单文档示例见 `templates/design-plan/r001-inspector-panel.md`（示例里的编号仅作演示，新需求按项目现有最大编号递增）。
+- 框架清单见 `references/framework.md`。
+- 单文档示例见 `references/r001-inspector-panel.md`（示例里的编号仅作演示，新需求按项目现有最大编号递增）。

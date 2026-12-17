@@ -1,6 +1,7 @@
 ---
 name: clarify
 description: 澄清需求目标、范围和验收标准。仅在用户显式调用或明确要求澄清、梳理需求时执行。
+disable-model-invocation: true
 ---
 
 # 需求澄清

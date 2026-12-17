@@ -1,6 +1,6 @@
 ---
+trigger: always_on
 description: Git 提交、推送、串行执行、冲突处理与 .gitignore 维护纪律。
-alwaysApply: true
 ---
 
 # Git 与版本控制纪律

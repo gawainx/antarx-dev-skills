@@ -1,9 +1,7 @@
 ---
+trigger: glob
+globs: **/*.tsx, **/*.jsx
 description: 前端 React/TSX 组件开发中优先查阅并复用 shadcn/ui 组件的约束。
-alwaysApply: false
-globs:
-  - "**/*.tsx"
-  - "**/*.jsx"
 ---
 
 # shadcn/ui 组件复用约束

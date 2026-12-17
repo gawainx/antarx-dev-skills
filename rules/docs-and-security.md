@@ -1,6 +1,6 @@
 ---
+trigger: always_on
 description: 文档排版、项目文档与对外文档区分，以及代码仓库安全边界约束。
-alwaysApply: true
 ---
 
 # 文档与安全边界

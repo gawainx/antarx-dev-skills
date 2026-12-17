@@ -1,6 +1,6 @@
 ---
+trigger: always_on
 description: 与用户沟通时的直接性、结论优先、纠错响应和只读检查原则。
-alwaysApply: true
 ---
 
 # 交互原则

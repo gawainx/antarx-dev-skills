@@ -1,9 +1,7 @@
 ---
+trigger: glob
+globs: **/*Settings*.swift, **/*Preferences*.swift
 description: 构建或重构 SwiftUI macOS 设置/偏好设置窗口时的架构、表单字段、持久化与布局稳定性规范。
-alwaysApply: false
-globs:
-  - "**/*Settings*.swift"
-  - "**/*Preferences*.swift"
 ---
 
 # SwiftUI macOS 设置窗口规范

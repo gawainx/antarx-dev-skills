@@ -1,0 +1,4 @@
+interface:
+  display_name: "文风与 AI 味审查"
+  short_description: "审查文章里生硬或 AI 味重的表达，给出局部修改建议。"
+  default_prompt: "请使用 $flavor-review 执行该工作流。"

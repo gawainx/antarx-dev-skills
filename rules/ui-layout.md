@@ -1,13 +1,7 @@
 ---
+trigger: glob
+globs: **/*.swift, **/*.tsx, **/*.jsx, **/*.css, **/*.scss, **/*.vue
 description: 新建、调整或修复 UI 布局（尺寸、间距、对齐、换行、裁剪、滚动）时主动审查受影响的布局链。
-alwaysApply: false
-globs:
-  - "**/*.swift"
-  - "**/*.tsx"
-  - "**/*.jsx"
-  - "**/*.css"
-  - "**/*.scss"
-  - "**/*.vue"
 ---
 
 # UI 布局纪律
