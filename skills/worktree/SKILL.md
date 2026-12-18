@@ -1,7 +1,6 @@
 ---
 name: worktree
 description: 在并行开发或脏工作区确实需要隔离环境时，创建并准备好隔离的 Git worktree。
-disable-model-invocation: true
 ---
 
 # 使用 Git Worktree

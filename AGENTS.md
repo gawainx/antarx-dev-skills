@@ -6,7 +6,7 @@
 
 - **Plugin 清单（`plugin.json`）**：声明插件名称 `antarx-dev-harness` 与仓库信息，供 Antigravity 单入口直连挂载。
 - **Rules（`rules/*.md`）**：平铺存放所有被动生效的工程纪律与约束，直接使用 Antigravity 原生 YAML frontmatter（`trigger: always_on` / `trigger: glob` / `trigger: model_decision`、`description`，按需附带逗号分隔 `globs`）。文件名全小写加连字符。
-- **Skills（`skills/<skill-name>/SKILL.md`）**：统一承载核心能力包与显式斜杠工作流（仅手动触发的工作流加 `disable-model-invocation: true`），参考模板放于对应技能的 `references/` 子目录，配套 `agents/openai.yaml` 放于同一技能目录下供 Codex 使用。
+- **Skills（`skills/<skill-name>/SKILL.md`）**：统一承载核心能力包与工作流技能，支持模型按需调用与 `/` 手动触发，参考模板放于对应技能的 `references/` 子目录，配套 `agents/openai.yaml` 放于同一技能目录下供 Codex 使用。
 - **安装器（`bin/ax-harness`、`install.sh`）**：统一使用 Bash，开头加 `set -euo pipefail`。
 
 不要直接修改目标端渲染出的副本；所有改动都在本仓库源码里完成。

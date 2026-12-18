@@ -1,7 +1,6 @@
 ---
 name: flavor-review
 description: 审查文章里生硬或 AI 味重的表达（没证据的猜测、虚空纠偏、立稻草人、车轱辘废话），给出局部修改建议。
-disable-model-invocation: true
 ---
 
 # 文风与 AI 味审查

@@ -54,7 +54,7 @@ ax-harness uninstall agy                     # 安全卸载（仅移除本仓库
 
 ### 2. Cursor（按需使用）
 
-- **Skills 直连**：`<repo>/skills/<name>` 直接软链至 `~/.cursor/skills/<name>`（或 `<项目>/.cursor/skills/<name>`）；仅需手动 `/` 触发的工作流技能带有 `disable-model-invocation: true`，防止模型自动误触。
+- **Skills 直连**：`<repo>/skills/<name>` 直接软链至 `~/.cursor/skills/<name>`（或 `<项目>/.cursor/skills/<name>`），支持模型按需调用与手动 `/` 触发。
 - **Rules 按需渲染**：由于 Cursor 要求 `.mdc` 后缀与 `alwaysApply` frontmatter，`ax-harness cursor` 直接从 `<repo>/rules/*.md` 渲染写入 `~/.cursor/rules/*.mdc`（带托管标记，自动同步更新并清理过时规则，无中间 `dist/` 目录）。
 - **与 Codex 同机共用提示**：若同机安装了 `codex`，在 Cursor IDE 中关闭 `Settings > Rules, Skills, Subagents > Include Third-Party Plugins, Skills, and Other Configs` 即可阻断 Cursor 兼容扫描 `~/.codex/skills/`。
 

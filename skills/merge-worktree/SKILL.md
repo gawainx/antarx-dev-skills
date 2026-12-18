@@ -1,7 +1,6 @@
 ---
 name: merge-worktree
 description: 将临时 worktree 的改动安全地 fast-forward 合并回未被检出的源分支或主分支。
-disable-model-invocation: true
 ---
 
 # 将 Worktree 合并回源分支
